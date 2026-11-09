@@ -1,0 +1,18 @@
+[project]
+name = "scamradar-investigator"
+version = "0.1.0"
+description = "Investigaciones automáticas de ofertas con agente y servidor MCP"
+license = "MIT"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/asgi.py"]
+
+[tool.coverage.report]
+fail_under = 60
+show_missing = true
