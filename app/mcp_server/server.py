@@ -4,23 +4,29 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 
-from app.mcp_server.gateways import CaseGateway
+from app.mcp_server.gateways import Gateways
+from app.mcp_server.tools.find_domain_reports import register_find_domain_reports
+from app.mcp_server.tools.get_analysis_evidence import register_get_analysis_evidence
 from app.mcp_server.tools.get_case import register_get_case
+from app.mcp_server.tools.save_investigation_report import register_save_investigation_report
 
 SERVER_NAME = "scamradar-investigator"
 
 
-def build_mcp_server(case_gateway: CaseGateway) -> MCPServer:
+def build_mcp_server(gateways: Gateways) -> MCPServer:
     """Crea el servidor MCP y registra sus herramientas.
 
     Args:
-        case_gateway: acceso a casos en scamradar-analysis.
+        gateways: accesos a analysis y reports usados por las herramientas.
     """
     server = MCPServer(
         name=SERVER_NAME,
-        instructions="Herramientas de solo lectura para investigar ofertas registradas en ScamRadar.",
+        instructions="Herramientas para investigar ofertas registradas en ScamRadar. No visitan sitios externos.",
     )
-    register_get_case(server, case_gateway)
+    register_get_case(server, gateways.cases)
+    register_get_analysis_evidence(server, gateways.analysis)
+    register_find_domain_reports(server, gateways.reports)
+    register_save_investigation_report(server, gateways.investigations)
     return server
 
 

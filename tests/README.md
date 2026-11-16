@@ -4,12 +4,18 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 
 | Archivo | Qué prueba |
 | --- | --- |
-| `conftest.py` | `InMemoryCaseGateway` y `FakeProvider` (dobles), `make_settings()` y el fixture `live_server`, que levanta la app con **uvicorn real** en un puerto libre. |
-| `unit/test_get_case_tool.py` | Esquema tipado de `get_case` y error sin usuario (cliente MCP en proceso). |
-| `unit/test_provider.py` | Estados del proveedor con un cliente Anthropic simulado; la clave no aparece en mensajes. |
-| `unit/test_config_and_auth.py` | Validación de configuración y del token interno. |
-| `unit/test_health.py` | Salud y estado degradado. |
-| `integration/test_mcp_http.py` | Descubrimiento e invocación por **Streamable HTTP real**, autorización por usuario, validación y 401 sin token. |
+| `conftest.py` | `make_settings()`, tokens de prueba y el fixture `live_server` (`LiveServer`: URL, dobles y proveedor), que levanta la app con **uvicorn real** en un puerto libre. |
+| `doubles.py` | `InMemoryBackend`: dobles en memoria de casos, análisis, reportes e investigaciones, con las reglas de idempotencia que debe aplicar analysis. |
+| `fake_provider.py` | `ScriptedProvider` (guion fijo de pasos), `PolicyProvider` (modelo simulado determinista) y `turn(...)`. |
+| `unit/test_agent_loop.py` | Secuencia de herramientas, caso fijado por la investigación, rechazo de evidencias inventadas, herramientas no permitidas, fallos y límites. |
+| `unit/test_runner.py` | Guardado mediante la herramienta MCP y cada código de fallo (proveedor, herramienta, tiempo, error interno). |
+| `unit/test_report.py` | Validación del informe e identificadores citables. |
+| `unit/test_rest_investigations.py` | Token del BFF, 202, idempotencia, errores 400/404/409/503 y reintento. |
+| `unit/test_get_case_tool.py` | Esquemas tipados de las herramientas y gateways sin configurar. |
+| `unit/test_provider.py` | Proveedor Anthropic con cliente simulado: estados, conversión de bloques y errores sin filtrar la clave. |
+| `unit/test_config_and_auth.py`, `unit/test_health.py` | Configuración, token interno de MCP y salud. |
+| `integration/test_mcp_http.py` | Descubrimiento e invocación por **Streamable HTTP real**, autorización por usuario y 401 sin token. |
+| `integration/test_investigation_flow.py` | Recorrido completo con servidor real: REST 202 → agente → MCP → informe persistido; fallo del proveedor y reintento; un trabajo activo por caso. |
 
-Los dobles no demuestran la integración con analysis ni con el proveedor real; para el proveedor
-existe la comprobación manual `scripts/check_provider.py`.
+Los dobles no demuestran la integración con analysis, reports ni el proveedor real. Para el proveedor
+existen las comprobaciones manuales de `scripts/`.

@@ -4,7 +4,8 @@ import anthropic
 import httpx2
 import pytest
 
-from app.agent.provider import AnthropicProvider, ProviderNotConfiguredError
+from app.agent.provider import AnthropicProvider
+from app.agent.provider_types import ProviderNotConfiguredError, ProviderUnavailableError
 
 pytestmark = pytest.mark.anyio
 
@@ -62,3 +63,42 @@ async def test_maps_provider_errors(error: Exception, state: str) -> None:
     status = await provider.check()
     assert status.state == state
     assert "sk-ant" not in status.detail
+
+
+class _Messages:
+    def __init__(self, result: object) -> None:
+        self.result = result
+        self.kwargs: dict[str, object] = {}
+
+    async def create(self, **kwargs: object) -> object:
+        self.kwargs = kwargs
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+async def test_complete_maps_text_and_tool_use_blocks() -> None:
+    from types import SimpleNamespace as NS
+
+    provider, _ = _provider()
+    message = NS(content=[
+        NS(type="text", text="Revisaré el caso."),
+        NS(type="tool_use", id="tu_1", name="get_case", input={"case_id": "c1"}),
+        NS(type="thinking", thinking="se ignora"),
+    ])
+    messages = _Messages(message)
+    provider._client.messages = messages  # type: ignore[union-attr, assignment]
+    turn = await provider.complete("sistema", [{"role": "user", "content": "hola"}], [], 500)
+    assert turn.text == "Revisaré el caso."
+    assert [(c.name, c.arguments) for c in turn.tool_calls] == [("get_case", {"case_id": "c1"})]
+    assert [b["type"] for b in turn.content] == ["text", "tool_use"]
+    assert messages.kwargs["model"] == "modelo-x" and messages.kwargs["max_tokens"] == 500
+
+
+async def test_complete_wraps_provider_errors_without_leaking_details() -> None:
+    provider, _ = _provider()
+    provider._client.messages = _Messages(_error(anthropic.RateLimitError, 429))  # type: ignore[union-attr, assignment]
+    with pytest.raises(ProviderUnavailableError, match="RateLimitError"):
+        await provider.complete("s", [], [], 100)
+    with pytest.raises(ProviderNotConfiguredError):
+        await AnthropicProvider(api_key=None, model="m").complete("s", [], [], 100)
