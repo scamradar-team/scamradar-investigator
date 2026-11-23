@@ -1,0 +1,85 @@
+syntax = "proto3";
+package scamradar.cases.v1;
+
+enum CaseStatus { PENDING = 0; ANALYZING = 1; COMPLETED = 2; FAILED = 3; }
+enum RiskBand { LOW = 0; MEDIUM = 1; HIGH = 2; }
+message CreateCaseRequest {
+  string offer_text = 1;
+  optional string offer_url = 2;
+  string declared_seller = 3;
+}
+message CaseRequest { string case_id = 1; }
+message Case {
+  string id = 1;
+  string offer_text = 2;
+  optional string offer_url = 3;
+  string declared_seller = 4;
+  optional string domain = 5;
+  CaseStatus status = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+message Evidence {
+  string id = 1;
+  string rule_id = 2;
+  string description = 3;
+  string excerpt = 4;
+}
+message ActivatedRule {
+  string id = 1;
+  string version = 2;
+  string description = 3;
+  int32 weight = 4;
+  repeated string evidence_ids = 5;
+}
+message Thresholds { int32 medium_from = 1; int32 high_from = 2; }
+message Analysis {
+  string id = 1;
+  string case_id = 2;
+  int32 score = 3;
+  RiskBand band = 4;
+  string rules_version = 5;
+  Thresholds thresholds = 6;
+  repeated ActivatedRule activated_rules = 7;
+  repeated Evidence evidence = 8;
+  string completed_at = 9;
+  repeated ReportHistoryItem pending_reports = 10;
+  repeated ReportHistoryItem validated_reports = 11;
+  int32 pending_report_count = 12;
+  int32 validated_report_count = 13;
+  int32 total_report_count = 14;
+}
+message ReportHistoryItem {
+  string report_id = 1;
+  string title = 2;
+  string description = 3;
+  repeated string evidence_references = 4;
+}
+message AnalysisReply { bool found = 1; Analysis analysis = 2; }
+message CreateInvestigationJobRequest {
+  string idempotency_key = 1;
+  string request_payload_json = 2;
+}
+message InvestigationJobRequest { string job_id = 1; }
+message CompleteInvestigationJobRequest {
+  string job_id = 1;
+  string result_json = 2;
+  repeated string evidence_references = 3;
+}
+message InvestigationJob {
+  string id = 1;
+  string status = 2;
+  string request_payload_json = 3;
+  string result_json = 4;
+  repeated string evidence_references = 5;
+}
+service Cases {
+  rpc CreateCase(CreateCaseRequest) returns (Case);
+  rpc GetCase(CaseRequest) returns (Case);
+  rpc GetAnalysis(CaseRequest) returns (AnalysisReply);
+  rpc CreateInvestigationJob(CreateInvestigationJobRequest) returns (InvestigationJob);
+  rpc GetInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);
+  rpc StartInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);
+  rpc CompleteInvestigationJob(CompleteInvestigationJobRequest) returns (InvestigationJob);
+  rpc FailInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);
+}

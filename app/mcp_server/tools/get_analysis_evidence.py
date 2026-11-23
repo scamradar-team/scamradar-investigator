@@ -28,9 +28,9 @@ def register_get_analysis_evidence(server: MCPServer, gateway: AnalysisGateway) 
     async def get_analysis_evidence(case_id: str, ctx: Context) -> AnalysisEvidenceResult:
         if not CASE_ID.fullmatch(case_id):
             raise ToolError("case_id inválido.")
-        owner = read_actor(ctx)
+        identity = read_actor(ctx)
         try:
-            analysis = await gateway.get_analysis(case_id, owner)
+            analysis = await gateway.get_analysis(case_id, identity)
         except CaseNotFoundError as exc:
             raise ToolError("El caso no existe o no está autorizado.") from exc
         except GatewayUnavailableError as exc:

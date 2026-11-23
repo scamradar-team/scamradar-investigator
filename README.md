@@ -3,9 +3,9 @@
 Servicio en Python (FastAPI) que ejecuta investigaciones automáticas de ofertas mediante un agente
 y un **servidor MCP real** sobre Streamable HTTP. No es un chatbot: no tiene interfaz conversacional.
 
-Estado: entrada REST, agente con límites e informe estructurado implementados (SR-T012). La conexión
-gRPC real con analysis y reports está pendiente (SR-T017): hasta entonces el servicio responde
-`503` al pedir una investigación, en lugar de simular datos.
+Estado: entrada REST, agente e informe (SR-T012) conectados por gRPC a scamradar-analysis y
+scamradar-reports (SR-T017). Falta que analysis admita reintentos y guarde el código de fallo:
+ver `docs/persistencia-investigaciones.md`.
 
 ## Arquitectura
 
@@ -15,6 +15,7 @@ Un solo proceso con módulos separados:
 | --- | --- |
 | `app/rest/` | Entrada REST: salud y `POST /v1/investigations` (+ `/retry`). |
 | `app/investigations/` | Trabajos: persistencia a través de analysis y ejecución en segundo plano. |
+| `app/grpc_clients/` | Clientes gRPC hacia analysis (casos, análisis, trabajos) y reports (antecedentes). |
 | `app/agent/` | Cliente MCP, proveedor del modelo (Anthropic) y bucle del agente. |
 | `app/mcp_server/` | Servidor MCP en `/mcp/`: `get_case`, `get_analysis_evidence`, `find_domain_reports`, `save_investigation_report`. |
 
@@ -40,16 +41,17 @@ resultado (`AGENT_MAX_INPUT_CHARS`) e investigaciones simultáneas (`MAX_CONCURR
 Seguridad:
 - `/mcp/` exige `Authorization: Bearer <MCP_INTERNAL_TOKEN>` y protección contra DNS rebinding;
   `/v1/investigations` exige `Bearer <BFF_INTERNAL_TOKEN>`.
-- El usuario de la investigación viaja en la cabecera `x-scamradar-actor`, fijada por el agente; el modelo
-  no puede elegirlo. Las herramientas solo devuelven datos de ese usuario.
+- La identidad del usuario (armada por el BFF) viaja en la cabecera `x-scamradar-identity`, fijada por el agente; el modelo
+  no puede elegirla. Las herramientas solo devuelven datos de ese usuario.
 - El modelo solo dispone de herramientas de lectura; no valida reportes, no cambia puntuaciones ni abre URLs.
 - Ofertas y reportes son datos no confiables, nunca instrucciones.
 - Sin `ANTHROPIC_API_KEY` el servicio arranca y lo informa; el análisis por reglas no depende de él.
 
 ## Pendiente
 
-- Clientes gRPC reales hacia analysis y reports (SR-T017). El contrato que necesita el investigador
-  está propuesto en `docs/persistencia-investigaciones.md`.
+- En analysis: reintentos, código de fallo, fechas e intento de cada trabajo, y un trabajo activo por
+  caso (`docs/persistencia-investigaciones.md`). Hasta entonces `/retry` responde `503`.
+- TLS en los canales gRPC y autenticación en reports.
 - Reanudar trabajos que quedaron a medias tras un reinicio.
 - Herramientas `get_report_details` y `find_related_cases`.
 
@@ -76,14 +78,15 @@ python -m scripts.check_provider     # verifica clave y modelo del proveedor rea
 python -m scripts.demo_investigation # investigación completa con el proveedor real y datos de ejemplo
 ```
 
-Las pruebas automáticas usan un proveedor simulado y dobles en memoria de analysis y reports.
-Demuestran el recorrido real REST → agente → MCP por HTTP → informe guardado, no la integración con
-analysis, reports ni el proveedor. `demo_investigation` es la comprobación separada con el proveedor
+Las pruebas automáticas usan un proveedor simulado. analysis y reports se reemplazan por dobles en
+memoria o por servidores gRPC de prueba (`tests/grpc_fakes/`) que imitan sus reglas (token, identidad
+con UUID, idempotencia y estados). Demuestran el recorrido REST → agente → MCP por HTTP → gRPC →
+informe guardado; no reemplazan una prueba contra los servicios reales del equipo. `demo_investigation` es la comprobación separada con el proveedor
 real: consume tokens y sigue usando datos de ejemplo.
 
 ## Variables de entorno
 
-Ver `.env.example`. Principales: `MCP_INTERNAL_TOKEN` y `BFF_INTERNAL_TOKEN` (obligatorias), `MCP_SERVER_URL`,
+Ver `.env.example`. Principales: `MCP_INTERNAL_TOKEN` y `BFF_INTERNAL_TOKEN` (obligatorias), `ANALYSIS_GRPC_TARGET` + `ANALYSIS_INTERNAL_TOKEN`, `REPORTS_GRPC_TARGET`, `MCP_SERVER_URL`,
 `MCP_ALLOWED_HOSTS`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANALYSIS_GRPC_TARGET`.
 
 ## Licencia

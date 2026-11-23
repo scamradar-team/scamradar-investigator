@@ -1,48 +1,51 @@
-# Propuesta: persistencia de investigaciones en scamradar-analysis
+# Integración con scamradar-analysis: investigaciones
 
-> Estado: **propuesta pendiente de acuerdo** con el responsable de scamradar-analysis.
-> El investigador no tiene base propia; hasta que analysis exponga estas operaciones,
-> `POST /v1/investigations` responde `503 SERVICE_UNAVAILABLE` y `get_case` no devuelve datos reales.
+Estado al 23/11/2026 (SR-T017). El investigador no tiene base propia: guarda trabajos e informes en
+analysis mediante el servicio gRPC `scamradar.cases.v1.Cases` (`protos/cases.proto`).
+Implementación: `app/grpc_clients/analysis_investigations.py`.
 
-Sigue lo definido en `scamradar-bff/docs/integration.md` y `contracts/schema/investigations.graphql`.
-En el código corresponde a los puertos `InvestigationGateway` (`app/investigations/gateway.py`) y
-`CaseGateway` / `AnalysisGateway` (`app/mcp_server/gateways.py`).
+## Autenticación de cada llamada
 
-## Operaciones gRPC que necesita el investigador
+| Metadato | Valor |
+| --- | --- |
+| `x-internal-token` | `ANALYSIS_INTERNAL_TOKEN` (igual a `INTERNAL_AUTH_TOKEN` de analysis). |
+| `x-scamradar-identity` | Identidad del usuario en JSON: `{subjectId, role, correlationId, authVersion: 1}`. analysis exige que `subjectId` y `correlationId` sean UUID. |
 
-Paquete sugerido: `scamradar.cases.v1`. Todas reciben el contexto de identidad (`subject_id`,
-`role`, `correlation_id`, `auth_version`) y analysis valida la propiedad del caso.
+La identidad la arma el BFF y llega en el cuerpo de `POST /v1/investigations`; el investigador la
+propaga sin cambios a la sesión MCP y a analysis. El modelo nunca la ve ni la elige.
 
-| Operación | Entrada | Resultado | Reglas |
-| --- | --- | --- | --- |
-| `GetCase` | `case_id` | texto de la oferta, enlace, vendedor declarado, fecha | `NOT_FOUND` si no existe o es de otro sujeto. |
-| `GetAnalysis` | `case_id` | puntuación, versión de reglas, evidencias con `evidence_id` | Ausencia de análisis ≠ `NOT_FOUND` (respuesta vacía). |
-| `CreateInvestigation` | `case_id`, `idempotency_key` | `Investigation` + si fue creada | Estado inicial `PENDING`, `attempt = 1`. |
-| `RetryInvestigation` | `investigation_id`, `idempotency_key` | `Investigation` + si fue aceptada | Solo desde `FAILED`; vuelve a `PENDING` y `attempt + 1`. |
-| `MarkInvestigationRunning` | `investigation_id` | — | `PENDING → RUNNING`. |
-| `SaveInvestigationReport` | `investigation_id`, informe | — | `RUNNING → COMPLETED`; repetirlo no duplica el informe. |
-| `FailInvestigation` | `investigation_id`, `failure_code` | — | `→ FAILED`; sin informe. |
-| `GetInvestigation` | `investigation_id` | `Investigation` | La usa el BFF para la consulta periódica. |
+## Cómo se usa cada operación
 
-## Reglas de idempotencia (las aplica analysis al persistir)
+| Paso | Operación de analysis | Notas |
+| --- | --- | --- |
+| Verificar el caso | `GetCase` | Antes de crear el trabajo: un caso ajeno responde `404 NOT_FOUND` sin crear nada. |
+| Aceptar | `CreateInvestigationJob(idempotency_key, request_payload_json)` | Payload `{"kind":"investigation","caseId":…}`. Misma clave y caso → mismo trabajo; misma clave con otro caso → `409 CONFLICT`. |
+| Tomar el trabajo | `StartInvestigationJob` | Solo pasa de `PENDING`; si otro proceso ya lo tomó, la ejecución se descarta sin marcar fallo. |
+| Leer el caso y el análisis | `GetCase`, `GetAnalysis` | Herramientas MCP `get_case` y `get_analysis_evidence`. |
+| Guardar el informe | `CompleteInvestigationJob(result_json, evidence_references)` | Lo invoca la herramienta MCP `save_investigation_report`. Repetirlo no duplica. |
+| Registrar un fallo | `FailInvestigationJob` | |
+| Consultar para el reintento | `GetInvestigationJob` | |
 
-- Clave única por sujeto, operación y `idempotency_key`. Repetir la misma solicitud devuelve el
-  mismo trabajo; la misma clave con otros datos produce `CONFLICT` (`ABORTED` en gRPC).
-- Un solo trabajo activo (`PENDING` o `RUNNING`) por caso; otro intento produce `CONFLICT`.
+Los antecedentes se consultan directamente a scamradar-reports (`ListReportHistory`), no a través de analysis.
 
-## Datos
+## Brechas pendientes en analysis (coordinar con la Persona B)
 
-`Investigation`: `id`, `case_id`, `status` (`PENDING | RUNNING | COMPLETED | FAILED`), `attempt`,
-`created_at`, `updated_at` (UTC, RFC 3339), `failure_code` (solo en `FAILED`:
-`PROVIDER_UNAVAILABLE | TIME_LIMIT_EXCEEDED | TOOL_UNAVAILABLE | INTERNAL_ERROR`) y `report`
-(solo en `COMPLETED`).
+El BFF (`src/investigations/validation.ts`) exige campos que analysis todavía no guarda. Mientras tanto:
 
-`report`: `summary`, `evidence[] { source, evidence_id, description }`, `contradictions[]`,
-`missing_information[]`, `recommended_checks[]`.
+| Falta en analysis | Qué hace hoy el investigador | Propuesta |
+| --- | --- | --- |
+| Reintento (`FAILED → PENDING`, mismo id, `attempt + 1`) | `POST /v1/investigations/{id}/retry` responde `503 SERVICE_UNAVAILABLE` (o `409` si no está en FAILED). | `RetryInvestigationJob(job_id, idempotency_key)`. |
+| Código de fallo | Lo registra solo en sus logs; un trabajo `FAILED` se informa como `INTERNAL_ERROR`. | Campo `failure_code` en `FailInvestigationJob` y en `InvestigationJob`. |
+| `created_at` / `updated_at` en `InvestigationJob` | Informa la hora de la respuesta. | Agregar ambos campos (UTC, RFC 3339). |
+| `attempt` | Siempre `1`. | Agregar el campo. |
+| Un trabajo activo por caso | No se garantiza: dos claves distintas crean dos trabajos del mismo caso. | Restricción en analysis al crear. |
+| Consulta de la investigación por el BFF (`investigation(id)`) | No aplica al investigador. | El BFF puede usar `GetInvestigationJob` y mapear `result_json`. |
 
-## Pendiente del lado del investigador
+Con esos cambios, el investigador solo necesita actualizar `app/grpc_clients/mapping.py` y la
+operación `retry`.
 
-- Al reiniciar el proceso, los trabajos que quedaron en `PENDING` o `RUNNING` no se reanudan.
-  Propuesta: que analysis marque como `FAILED (INTERNAL_ERROR)` los trabajos `RUNNING` más antiguos
-  que el límite de tiempo, o exponga una consulta para que el investigador los recupere al arrancar.
-- Autenticación entre servicios (token interno o mTLS), por acordar con todo el equipo.
+## Otros pendientes
+
+- Canales gRPC sin TLS (igual que el resto del equipo hoy); acordar certificados.
+- Reports no exige autenticación en `ListReportHistory`.
+- Trabajos que quedaron `RUNNING` tras un reinicio del investigador no se reanudan.

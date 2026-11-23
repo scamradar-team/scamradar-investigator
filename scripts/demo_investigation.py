@@ -10,6 +10,7 @@ tokens del proveedor. No demuestra la integración con analysis ni reports.
 import asyncio
 import json
 import sys
+import uuid
 
 import httpx2
 import uvicorn
@@ -20,7 +21,7 @@ from app.main import create_app
 from tests.conftest import free_port
 from tests.doubles import OWNER, InMemoryBackend
 
-IDENTITY = {"subjectId": OWNER, "role": "USER", "correlationId": "demo-controlada", "authVersion": 1}
+IDENTITY = {"subjectId": OWNER, "role": "USER", "correlationId": str(uuid.uuid4()), "authVersion": 1}
 
 
 async def main() -> int:

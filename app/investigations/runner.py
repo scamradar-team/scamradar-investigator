@@ -8,14 +8,15 @@ from contextlib import AbstractAsyncContextManager
 from app.agent.loop import AgentFailure, AgentLimits, ToolSession, run_agent
 from app.agent.mcp_client import McpToolError
 from app.agent.provider_types import LlmProvider, ProviderNotConfiguredError, ProviderUnavailableError
-from app.investigations.gateway import InvestigationGateway
+from app.identity import IdentityContext
+from app.investigations.gateway import InvestigationConflictError, InvestigationGateway
 from app.investigations.models import FailureCode, Investigation
 from app.mcp_server.tools.save_investigation_report import TOOL_NAME as SAVE_TOOL
 
 logger = logging.getLogger("scamradar.investigator")
 
-# Crea la sesión MCP de una investigación para el usuario indicado.
-SessionFactory = Callable[[str], AbstractAsyncContextManager[ToolSession]]
+# Crea la sesión MCP de una investigación con la identidad del usuario.
+SessionFactory = Callable[[IdentityContext], AbstractAsyncContextManager[ToolSession]]
 
 
 class InvestigationRunner:
@@ -42,9 +43,9 @@ class InvestigationRunner:
         self._slots = asyncio.Semaphore(max_concurrent)
         self._tasks: set[asyncio.Task[None]] = set()
 
-    def schedule(self, investigation: Investigation, subject_id: str) -> None:
+    def schedule(self, investigation: Investigation, identity: IdentityContext) -> None:
         """Encola la investigación; devuelve de inmediato."""
-        task = asyncio.create_task(self._guarded(investigation, subject_id))
+        task = asyncio.create_task(self._guarded(investigation, identity))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
@@ -53,23 +54,30 @@ class InvestigationRunner:
         while self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
-    async def _guarded(self, investigation: Investigation, subject_id: str) -> None:
+    async def _guarded(self, investigation: Investigation, identity: IdentityContext) -> None:
         async with self._slots:
-            failure = await self.run(investigation, subject_id)
+            try:
+                await self._gateway.mark_running(investigation.id, identity)
+            except InvestigationConflictError:
+                logger.info("La investigación %s ya fue tomada por otro proceso.", investigation.id)
+                return
+            except Exception:  # noqa: BLE001 - el trabajo sigue PENDING y puede reintentarse
+                logger.exception("No se pudo marcar en ejecución la investigación %s", investigation.id)
+                return
+            failure = await self.run(investigation, identity)
         if failure is None:
             return
         try:
-            await self._gateway.fail(investigation.id, failure)
+            await self._gateway.fail(investigation.id, identity, failure)
         except Exception:  # noqa: BLE001 - no hay a quién propagarlo; queda en el registro
             logger.exception("No se pudo registrar el fallo de la investigación %s", investigation.id)
 
-    async def run(self, investigation: Investigation, subject_id: str) -> FailureCode | None:
-        """Ejecuta una investigación. Devuelve None si se completó, o el código de fallo."""
+    async def run(self, investigation: Investigation, identity: IdentityContext) -> FailureCode | None:
+        """Ejecuta una investigación ya marcada RUNNING. Devuelve None si se completó, o el código de fallo."""
         connected = False
         try:
-            await self._gateway.mark_running(investigation.id)
             async with asyncio.timeout(self._timeout):
-                async with self._session_factory(subject_id) as session:
+                async with self._session_factory(identity) as session:
                     connected = True
                     report = await run_agent(self._provider, session, investigation.case_id, self._limits)
                     payload = {"investigation_id": investigation.id, "report": report.model_dump(by_alias=True)}

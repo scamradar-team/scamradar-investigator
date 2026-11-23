@@ -5,7 +5,7 @@ from mcp import Client
 
 from app.mcp_server.gateways import GatewayUnavailableError, Gateways, UnconfiguredCaseGateway
 from app.mcp_server.server import build_mcp_server
-from tests.doubles import InMemoryBackend
+from tests.doubles import InMemoryBackend, identity_for
 
 pytestmark = pytest.mark.anyio
 
@@ -25,16 +25,16 @@ async def test_get_case_requires_actor_header() -> None:
     assert "usuario de la investigación" in result.content[0].text
 
 
-async def test_unconfigured_gateway_reports_pending_integration() -> None:
+async def test_unconfigured_gateway_names_the_missing_setting() -> None:
     gateway = UnconfiguredCaseGateway()
-    with pytest.raises(Exception, match="SR-T003"):
-        await gateway.get_case("case_01", "user_01")
+    with pytest.raises(GatewayUnavailableError, match="ANALYSIS_GRPC_TARGET"):
+        await gateway.get_case("case_01", identity_for())
 
 
 async def test_default_gateways_fail_explicitly_instead_of_inventing_data() -> None:
     gateways = Gateways()
     with pytest.raises(GatewayUnavailableError):
-        await gateways.analysis.get_analysis("case_01", "user_01")
+        await gateways.analysis.get_analysis("case_01", identity_for())
     with pytest.raises(GatewayUnavailableError):
         await gateways.reports.find_domain_reports("tienda.example.test")
 

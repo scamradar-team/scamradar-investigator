@@ -1,10 +1,12 @@
 """Modelos de investigaciones, alineados con scamradar-bff/contracts/schema/investigations.graphql."""
 
 from enum import StrEnum
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+
+# Se reexporta para la entrada REST: el cuerpo de las solicitudes incluye la identidad.
+from app.identity import IdentityContext as IdentityContext
 
 
 class ApiModel(BaseModel):
@@ -25,15 +27,6 @@ class FailureCode(StrEnum):
     TIME_LIMIT_EXCEEDED = "TIME_LIMIT_EXCEEDED"
     TOOL_UNAVAILABLE = "TOOL_UNAVAILABLE"
     INTERNAL_ERROR = "INTERNAL_ERROR"
-
-
-class IdentityContext(ApiModel):
-    """IdentityContextV1 del BFF (docs/authorization.md): lo arma el BFF desde el JWT verificado."""
-
-    subject_id: str = Field(min_length=1, max_length=128)
-    role: Literal["USER", "ADMIN"]
-    correlation_id: str = Field(min_length=1, max_length=128)
-    auth_version: Literal[1]
 
 
 class EvidenceReference(ApiModel):

@@ -6,10 +6,17 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from app.agent.mcp_client import McpToolClient
+from app.identity import IdentityContext
 
 router = APIRouter(tags=["salud"])
 
-HEALTH_ACTOR = "health-check"
+# Identidad técnica: solo se usa para listar herramientas; no consulta datos de ningún usuario.
+HEALTH_IDENTITY = IdentityContext(
+    subject_id="00000000-0000-0000-0000-000000000000",
+    role="USER",
+    correlation_id="00000000-0000-0000-0000-000000000000",
+    auth_version=1,
+)
 
 
 class DependencyStatus(BaseModel):
@@ -42,7 +49,7 @@ async def dependencies(request: Request) -> DependencyStatus:
         async with McpToolClient(
             settings.mcp_server_url,
             settings.mcp_internal_token.get_secret_value(),
-            actor_user_id=HEALTH_ACTOR,
+            identity=HEALTH_IDENTITY,
             timeout_seconds=settings.mcp_timeout_seconds,
         ) as client:
             tools = await client.list_tool_names()
