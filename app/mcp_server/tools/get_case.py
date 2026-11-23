@@ -8,7 +8,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from app.mcp_server.gateways import CaseGateway, CaseNotFoundError, CaseView, GatewayUnavailableError
 
 ACTOR_HEADER = "x-scamradar-actor"
-_CASE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+CASE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def read_actor(ctx: Context) -> str:
@@ -38,7 +38,7 @@ def register_get_case(server: MCPServer, gateway: CaseGateway) -> None:
     )
     async def get_case(case_id: str, ctx: Context) -> CaseView:
         """Devuelve el caso `case_id` si pertenece al usuario de la investigación."""
-        if not _CASE_ID.fullmatch(case_id):
+        if not CASE_ID.fullmatch(case_id):
             raise ToolError("case_id inválido.")
         owner = read_actor(ctx)
         try:

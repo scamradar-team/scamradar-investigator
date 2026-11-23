@@ -1,42 +1,36 @@
-"""Proveedor del modelo de lenguaje (Anthropic), configurable y reemplazable en pruebas."""
+"""Proveedor real del modelo de lenguaje (SDK oficial de Anthropic), con modelo configurable."""
 
-from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any
 
 import anthropic
 
-ProviderState = Literal["ready", "not_configured", "invalid_credentials", "model_unavailable", "unreachable"]
+from app.agent.provider_types import (
+    ModelTurn,
+    ProviderNotConfiguredError,
+    ProviderStatus,
+    ProviderUnavailableError,
+    ToolCall,
+)
 
 
-@dataclass(frozen=True)
-class ProviderStatus:
-    """Resultado de verificar el proveedor. `detail` nunca incluye la clave."""
-
-    state: ProviderState
-    model: str
-    detail: str
-
-    @property
-    def ready(self) -> bool:
-        return self.state == "ready"
-
-
-class ProviderNotConfiguredError(Exception):
-    """No hay credenciales del proveedor; la investigación automática no puede ejecutarse."""
-
-
-class LlmProvider(Protocol):
-    """Contrato mínimo del proveedor usado por el agente."""
-
-    model: str
-
-    async def check(self) -> ProviderStatus:
-        """Verifica credenciales y modelo sin generar texto (no consume tokens de salida)."""
-        ...
+def _to_turn(message: Any) -> ModelTurn:
+    """Convierte la respuesta del SDK en un ModelTurn, conservando solo texto y uso de herramientas."""
+    texts: list[str] = []
+    calls: list[ToolCall] = []
+    content: list[dict[str, Any]] = []
+    for block in message.content:
+        if block.type == "text":
+            texts.append(block.text)
+            content.append({"type": "text", "text": block.text})
+        elif block.type == "tool_use":
+            arguments = dict(block.input) if isinstance(block.input, dict) else {}
+            calls.append(ToolCall(id=block.id, name=block.name, arguments=arguments))
+            content.append({"type": "tool_use", "id": block.id, "name": block.name, "input": arguments})
+    return ModelTurn(text="\n".join(texts), tool_calls=calls, content=content)
 
 
 class AnthropicProvider:
-    """Proveedor real basado en el SDK oficial de Anthropic.
+    """Proveedor basado en el SDK de Anthropic.
 
     La cuota y el presupuesto se controlan en la consola del proveedor; `check` solo confirma que
     la clave es válida y que el modelo configurado existe para esa cuenta.
@@ -68,3 +62,15 @@ class AnthropicProvider:
         except anthropic.APIError:
             return ProviderStatus("unreachable", self.model, "No se pudo contactar al proveedor.")
         return ProviderStatus("ready", self.model, "Proveedor configurado.")
+
+    async def complete(
+        self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_tokens: int
+    ) -> ModelTurn:
+        client = self.require_client()
+        try:
+            message = await client.messages.create(
+                model=self.model, max_tokens=max_tokens, system=system, messages=messages, tools=tools  # type: ignore[arg-type]
+            )
+        except anthropic.APIError as exc:
+            raise ProviderUnavailableError(f"El proveedor no respondió correctamente ({type(exc).__name__}).") from exc
+        return _to_turn(message)
