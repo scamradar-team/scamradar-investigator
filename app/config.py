@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,8 +29,11 @@ class Settings(BaseSettings):
     # Token con el que el BFF se autentica en la entrada REST /v1/investigations.
     bff_internal_token: SecretStr = Field(min_length=24)
 
-    # Servicio de análisis (gRPC). Sin valor, get_case informa que la integración no está disponible.
-    analysis_grpc_target: str | None = None
+    # Servicios por gRPC. Sin destino, las herramientas informan que la integración no está configurada.
+    analysis_grpc_target: str | None = Field(default=None, pattern=r"^[A-Za-z0-9.-]+:[0-9]{1,5}$")
+    analysis_internal_token: SecretStr | None = Field(default=None, min_length=16)
+    reports_grpc_target: str | None = Field(default=None, pattern=r"^[A-Za-z0-9.-]+:[0-9]{1,5}$")
+    grpc_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
 
     # Límites del agente: pasos, tiempo total, tamaño de cada resultado de herramienta y de la salida.
     agent_max_steps: int = Field(default=8, ge=1, le=20)
@@ -38,6 +41,18 @@ class Settings(BaseSettings):
     agent_max_input_chars: int = Field(default=8000, ge=100, le=50000)
     agent_max_output_tokens: int = Field(default=2000, ge=256, le=8000)
     max_concurrent_investigations: int = Field(default=2, ge=1, le=10)
+
+    @field_validator("analysis_grpc_target", "analysis_internal_token", "reports_grpc_target", "anthropic_api_key", mode="before")
+    @classmethod
+    def _empty_as_none(cls, value: object) -> object:
+        """Una variable vacía en .env equivale a no configurarla."""
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def _analysis_needs_token(self) -> "Settings":
+        if self.analysis_grpc_target and self.analysis_internal_token is None:
+            raise ValueError("ANALYSIS_INTERNAL_TOKEN es obligatorio cuando se configura ANALYSIS_GRPC_TARGET.")
+        return self
 
 
 @lru_cache

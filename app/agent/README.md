@@ -3,8 +3,8 @@
 Agente investigador. No es un chatbot: recibe un caso, consulta herramientas MCP y entrega un informe.
 
 ## mcp_client.py
-- `McpToolClient(url, token, actor_user_id, timeout_seconds)`: contexto asíncrono que abre una sesión
-  MCP real (Streamable HTTP) con el token interno y la cabecera del usuario.
+- `McpToolClient(url, token, identity, timeout_seconds)`: contexto asíncrono que abre una sesión
+  MCP real (Streamable HTTP) con el token interno y la identidad del usuario (`x-scamradar-identity`).
   - `list_tools()`, `list_tool_names()`, `call_tool(name, arguments)` (lanza `McpToolError` si falla).
 
 ## provider_types.py

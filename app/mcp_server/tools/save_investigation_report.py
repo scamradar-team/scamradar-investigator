@@ -37,9 +37,9 @@ def register_save_investigation_report(server: MCPServer, gateway: Investigation
     async def save_investigation_report(investigation_id: str, report: InvestigationReport, ctx: Context) -> SaveReportResult:
         if not _INVESTIGATION_ID.fullmatch(investigation_id):
             raise ToolError("investigation_id inválido.")
-        owner = read_actor(ctx)
+        identity = read_actor(ctx)
         try:
-            await gateway.complete(investigation_id, owner, report)
+            await gateway.complete(investigation_id, identity, report)
         except InvestigationNotFoundError as exc:
             raise ToolError("La investigación no existe o no está autorizada.") from exc
         except InvestigationConflictError as exc:

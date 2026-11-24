@@ -1,0 +1,15 @@
+# app/grpc_clients
+
+Clientes gRPC hacia scamradar-analysis y scamradar-reports. Implementan los puertos de
+`app/mcp_server/gateways.py` y `app/investigations/gateway.py`. Detalle de la integración y de las
+brechas con analysis: `docs/persistencia-investigaciones.md`.
+
+| Archivo | Contenido |
+| --- | --- |
+| `connection.py` | `GrpcConnection(target, timeout_seconds, internal_token?)`: canal `grpc.aio` creado en el primer uso, `metadata(identity?)` (token interno + identidad JSON) y `close()`. `describe(service, error)` arma mensajes seguros (sin detalles internos). `NOT_FOUND_CODES`, `CONFLICT_CODES`. |
+| `analysis_cases.py` | `AnalysisCasesClient`: `get_case` y `get_analysis` (`Cases.GetCase`, `Cases.GetAnalysis`). `NOT_FOUND`, `PERMISSION_DENIED` o `INVALID_ARGUMENT` → `CaseNotFoundError`; resto → `GatewayUnavailableError`. |
+| `analysis_investigations.py` | `AnalysisInvestigationGateway(connection)`: `create` (envía `case_id`), `retry` (FAILED con intentos disponibles → se vuelve a encolar), `mark_running`, `complete`, `fail` (envía `failure_code`) sobre `*InvestigationJob`. `NOT_FOUND`/`PERMISSION_DENIED` → no encontrada; `ALREADY_EXISTS`/`FAILED_PRECONDITION` → conflicto; resto → no disponible. |
+| `reports.py` | `ReportsGrpcClient.find_domain_reports(domain)`: `Reports.ListReportHistory` (primera página, 50). |
+| `mapping.py` | Conversión de mensajes a `CaseView`, `AnalysisView`, `DomainReport` e `Investigation` (`attempt_count`, `failure_code`); `job_payload()`, `can_retry(job)`, `report_json(report)`. Lanza `UnexpectedResponseError` ante formatos inesperados. |
+| `factory.py` | `build_service_connections(settings)` → `ServiceConnections` (accesos + conexiones a cerrar). Usa clientes reales solo para los destinos configurados. |
+| `generated/` | Código generado desde `protos/` con `python -m scripts.generate_protos`. No se edita. |

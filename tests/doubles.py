@@ -3,11 +3,18 @@
 import itertools
 from datetime import UTC, datetime
 
+from app.identity import IdentityContext
 from app.investigations.gateway import InvestigationConflictError, InvestigationNotFoundError
 from app.investigations.models import FailureCode, Investigation, InvestigationReport, InvestigationStatus
 from app.mcp_server.gateways import AnalysisView, CaseNotFoundError, CaseView, DomainReport, EvidenceItem, Gateways
 
-OWNER = "user_01"
+OWNER = "5f0c2a8e-1b3d-4c6e-9f7a-0b1c2d3e4f50"
+OTHER = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+
+
+def identity_for(subject_id: str = OWNER) -> IdentityContext:
+    """Identidad v1 válida para pruebas (UUID, como exige analysis)."""
+    return IdentityContext(subject_id=subject_id, role="USER", correlation_id="12c9d710-8f18-42c8-9459-4b1a69cecc23", auth_version=1)
 _ACTIVE = {InvestigationStatus.PENDING, InvestigationStatus.RUNNING}
 
 
@@ -42,14 +49,14 @@ class InMemoryBackend:
     def gateways(self) -> Gateways:
         return Gateways(cases=self, analysis=self, reports=self, investigations=self)
 
-    async def get_case(self, case_id: str, owner_user_id: str) -> CaseView:
+    async def get_case(self, case_id: str, identity: IdentityContext) -> CaseView:
         owner, case = self.cases.get(case_id, (None, None))
-        if case is None or owner != owner_user_id:
+        if case is None or owner != identity.subject_id:
             raise CaseNotFoundError(case_id)
         return case
 
-    async def get_analysis(self, case_id: str, owner_user_id: str) -> AnalysisView | None:
-        await self.get_case(case_id, owner_user_id)
+    async def get_analysis(self, case_id: str, identity: IdentityContext) -> AnalysisView | None:
+        await self.get_case(case_id, identity)
         return self.analyses.get(case_id)
 
     async def find_domain_reports(self, domain: str) -> list[DomainReport]:
@@ -65,7 +72,8 @@ class InMemoryBackend:
         self.investigations[investigation_id] = updated
         return updated
 
-    async def create(self, case_id: str, subject_id: str, idempotency_key: str) -> tuple[Investigation, bool]:
+    async def create(self, case_id: str, identity: IdentityContext, idempotency_key: str) -> tuple[Investigation, bool]:
+        subject_id = identity.subject_id
         if self.cases.get(case_id, (None, None))[0] != subject_id:
             raise InvestigationNotFoundError(case_id)
         previous = self.keys.get((subject_id, idempotency_key))
@@ -84,7 +92,8 @@ class InMemoryBackend:
         self.keys[(subject_id, idempotency_key)] = (f"start:{case_id}", new_id)
         return self.investigations[new_id], True
 
-    async def retry(self, investigation_id: str, subject_id: str, idempotency_key: str) -> tuple[Investigation, bool]:
+    async def retry(self, investigation_id: str, identity: IdentityContext, idempotency_key: str) -> tuple[Investigation, bool]:
+        subject_id = identity.subject_id
         current = self._owned(investigation_id, subject_id)
         previous = self.keys.get((subject_id, idempotency_key))
         if previous:
@@ -97,16 +106,18 @@ class InMemoryBackend:
         updated = self._update(investigation_id, status=InvestigationStatus.PENDING, attempt=current.attempt + 1, failure_code=None)
         return updated, True
 
-    async def mark_running(self, investigation_id: str) -> None:
+    async def mark_running(self, investigation_id: str, identity: IdentityContext) -> None:
+        if self._owned(investigation_id, identity.subject_id).status != InvestigationStatus.PENDING:
+            raise InvestigationConflictError("solo se toma un trabajo PENDING")
         self._update(investigation_id, status=InvestigationStatus.RUNNING)
 
-    async def complete(self, investigation_id: str, subject_id: str, report: InvestigationReport) -> None:
-        current = self._owned(investigation_id, subject_id)
+    async def complete(self, investigation_id: str, identity: IdentityContext, report: InvestigationReport) -> None:
+        current = self._owned(investigation_id, identity.subject_id)
         if current.status == InvestigationStatus.COMPLETED:
             return
         if current.status != InvestigationStatus.RUNNING:
             raise InvestigationConflictError("estado inválido")
         self._update(investigation_id, status=InvestigationStatus.COMPLETED, report=report)
 
-    async def fail(self, investigation_id: str, code: FailureCode) -> None:
+    async def fail(self, investigation_id: str, identity: IdentityContext, code: FailureCode) -> None:
         self._update(investigation_id, status=InvestigationStatus.FAILED, failure_code=code)

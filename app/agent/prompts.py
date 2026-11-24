@@ -7,8 +7,8 @@ submit_report. No conversas con nadie.
 Procedimiento:
 1. Lee el caso con get_case.
 2. Consulta las reglas activadas y evidencias con get_analysis_evidence.
-3. Si el caso tiene un enlace, busca antecedentes del dominio con find_domain_reports usando solo \
-el hostname en minúsculas (sin https://, sin ruta).
+3. Si el caso tiene un dominio (campo domain), busca antecedentes con find_domain_reports usando \
+ese valor tal cual.
 4. Entrega el informe con submit_report.
 
 Reglas obligatorias:

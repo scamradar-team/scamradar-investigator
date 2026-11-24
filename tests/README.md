@@ -5,7 +5,11 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 | Archivo | Qué prueba |
 | --- | --- |
 | `conftest.py` | `make_settings()`, tokens de prueba y el fixture `live_server` (`LiveServer`: URL, dobles y proveedor), que levanta la app con **uvicorn real** en un puerto libre. |
-| `doubles.py` | `InMemoryBackend`: dobles en memoria de casos, análisis, reportes e investigaciones, con las reglas de idempotencia que debe aplicar analysis. |
+| `doubles.py` | `InMemoryBackend`: dobles en memoria de casos, análisis, reportes e investigaciones. `OWNER`, `OTHER` (UUID) e `identity_for(subject)`. |
+| `grpc_fakes/` | Servidores **gRPC reales** de prueba: `FakeCases` (reglas de analysis: token, identidad con UUID, caso propio, idempotencia, intentos y estados de trabajos) y `FakeReports`; `start_server`. Fixture `grpc_backends` en `conftest.py`. |
+| `unit/test_grpc_clients.py` | Clientes de casos, análisis y reportes: mapeo, propiedad, token o identidad inválidos, servicio caído. |
+| `unit/test_grpc_investigations.py` | Trabajos en analysis: `case_id`, idempotencia, caso ajeno, ciclo completo, código de fallo, reintento e intentos agotados. |
+| `unit/test_grpc_config.py` | Variables gRPC, construcción de accesos, metadatos e identidad. |
 | `fake_provider.py` | `ScriptedProvider` (guion fijo de pasos), `PolicyProvider` (modelo simulado determinista) y `turn(...)`. |
 | `unit/test_agent_loop.py` | Secuencia de herramientas, caso fijado por la investigación, rechazo de evidencias inventadas, herramientas no permitidas, fallos y límites. |
 | `unit/test_runner.py` | Guardado mediante la herramienta MCP y cada código de fallo (proveedor, herramienta, tiempo, error interno). |
@@ -15,7 +19,8 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 | `unit/test_provider.py` | Proveedor Anthropic con cliente simulado: estados, conversión de bloques y errores sin filtrar la clave. |
 | `unit/test_config_and_auth.py`, `unit/test_health.py` | Configuración, token interno de MCP y salud. |
 | `integration/test_mcp_http.py` | Descubrimiento e invocación por **Streamable HTTP real**, autorización por usuario y 401 sin token. |
+| `integration/test_grpc_flow.py` | App configurada solo por variables (como en producción): REST → agente → MCP → gRPC → informe guardado en analysis; caso ajeno rechazado sin crear trabajo; fallo del proveedor guardado y reintento que completa el mismo trabajo. |
 | `integration/test_investigation_flow.py` | Recorrido completo con servidor real: REST 202 → agente → MCP → informe persistido; fallo del proveedor y reintento; un trabajo activo por caso. |
 
-Los dobles no demuestran la integración con analysis, reports ni el proveedor real. Para el proveedor
+Los dobles y servidores de prueba no reemplazan una prueba contra analysis, reports y el proveedor reales. Para el proveedor
 existen las comprobaciones manuales de `scripts/`.

@@ -8,3 +8,6 @@ Comprobaciones controladas con el proveedor real. No forman parte de las pruebas
   con los dobles de `tests/doubles.py`, pide una investigación por REST y muestra el informe que
   produce el modelo real mediante MCP. Consume tokens; requiere `ANTHROPIC_API_KEY`,
   `MCP_INTERNAL_TOKEN` y `BFF_INTERNAL_TOKEN`. No demuestra integración con analysis ni reports.
+
+- `generate_protos.py`: `python -m scripts.generate_protos`. Regenera `app/grpc_clients/generated/`
+  desde `protos/` (requiere `grpcio-tools`, en `requirements-dev.txt`).

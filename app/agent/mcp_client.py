@@ -7,7 +7,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app.mcp_server.tools.get_case import ACTOR_HEADER
+from app.identity import IDENTITY_HEADER, IdentityContext, encode_identity
 
 
 class McpToolError(Exception):
@@ -17,17 +17,17 @@ class McpToolError(Exception):
 class McpToolClient:
     """Sesión MCP de una investigación.
 
-    Cada sesión fija el usuario dueño de la investigación en la cabecera `x-scamradar-actor`;
-    el modelo no puede cambiarlo. Uso:
+    Cada sesión fija la identidad del usuario de la investigación en la cabecera
+    `x-scamradar-identity`; el modelo no puede cambiarla. Uso:
 
-        async with McpToolClient(url, token, actor_user_id="u1") as tools:
+        async with McpToolClient(url, token, identity) as tools:
             names = await tools.list_tool_names()
             case = await tools.call_tool("get_case", {"case_id": "c1"})
     """
 
-    def __init__(self, url: str, token: str, actor_user_id: str, timeout_seconds: float = 10.0) -> None:
+    def __init__(self, url: str, token: str, identity: IdentityContext, timeout_seconds: float = 10.0) -> None:
         self._url = url
-        self._headers = {"Authorization": f"Bearer {token}", ACTOR_HEADER: actor_user_id}
+        self._headers = {"Authorization": f"Bearer {token}", IDENTITY_HEADER: encode_identity(identity)}
         self._timeout = timeout_seconds
         self._stack: AsyncExitStack | None = None
         self._client: Client | None = None

@@ -5,14 +5,14 @@ import re
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from app.identity import IDENTITY_HEADER, IdentityContext, InvalidIdentityError, decode_identity
 from app.mcp_server.gateways import CaseGateway, CaseNotFoundError, CaseView, GatewayUnavailableError
 
-ACTOR_HEADER = "x-scamradar-actor"
-CASE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+CASE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
-def read_actor(ctx: Context) -> str:
-    """Obtiene el usuario dueño de la investigación desde la cabecera que envía el agente.
+def read_actor(ctx: Context) -> IdentityContext:
+    """Obtiene la identidad del usuario de la investigación desde la cabecera `x-scamradar-identity`.
 
     El modelo nunca elige este valor: lo fija el agente al abrir la sesión MCP.
 
@@ -20,10 +20,10 @@ def read_actor(ctx: Context) -> str:
         ToolError: si la cabecera falta o es inválida.
     """
     headers = ctx.headers or {}
-    actor = headers.get(ACTOR_HEADER, "").strip()
-    if not actor or len(actor) > 64:
-        raise ToolError("Falta el usuario de la investigación.")
-    return actor
+    try:
+        return decode_identity(headers.get(IDENTITY_HEADER))
+    except InvalidIdentityError as exc:
+        raise ToolError("Falta el usuario de la investigación.") from exc
 
 
 def register_get_case(server: MCPServer, gateway: CaseGateway) -> None:
@@ -40,9 +40,9 @@ def register_get_case(server: MCPServer, gateway: CaseGateway) -> None:
         """Devuelve el caso `case_id` si pertenece al usuario de la investigación."""
         if not CASE_ID.fullmatch(case_id):
             raise ToolError("case_id inválido.")
-        owner = read_actor(ctx)
+        identity = read_actor(ctx)
         try:
-            return await gateway.get_case(case_id, owner)
+            return await gateway.get_case(case_id, identity)
         except CaseNotFoundError as exc:
             raise ToolError("El caso no existe o no está autorizado.") from exc
         except GatewayUnavailableError as exc:

@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+option csharp_namespace = "ScamRadar.Reports.Api";
+
+package reports;
+
+enum ReviewStatus {
+  REVIEW_STATUS_UNSPECIFIED = 0;
+  PENDING = 1;
+  VALIDATED = 2;
+  DISCARDED = 3;
+}
+
+message NormalizeDomainRequest {
+  string domain = 1;
+}
+
+message NormalizeDomainResponse {
+  string normalized_domain = 1;
+  bool is_valid = 2;
+}
+
+message ReportDetailRequest {
+  string report_id = 1;
+  string domain = 2;
+}
+
+message ReportDetail {
+  string report_id = 1;
+  string normalized_domain = 2;
+  string title = 3;
+  string description = 4;
+  string created_at = 5;
+  ReviewStatus review_status = 6;
+  bool has_history = 7;
+  repeated string evidence_references = 8;
+}
+
+message ReportHistoryRequest {
+  string domain = 1;
+  int32 page_size = 2;
+  int32 page_token = 3;
+}
+
+message ReportHistoryResponse {
+  repeated ReportDetail items = 1;
+  int32 total_count = 2;
+  string next_page_token = 3;
+  repeated ReportDetail pending_items = 4;
+  repeated ReportDetail validated_items = 5;
+  int32 pending_count = 6;
+  int32 validated_count = 7;
+}
+
+message ReviewAdministrativeRequest {
+  string report_id = 1;
+  ReviewStatus status = 2;
+  string reviewer = 3;
+  string comment = 4;
+}
+
+message ReviewAdministrativeResponse {
+  bool success = 1;
+  string report_id = 2;
+  ReviewStatus status = 3;
+  string updated_at = 4;
+}
+
+service Reports {
+  rpc NormalizeDomain (NormalizeDomainRequest) returns (NormalizeDomainResponse);
+  rpc GetReportDetail (ReportDetailRequest) returns (ReportDetail);
+  rpc ListReportHistory (ReportHistoryRequest) returns (ReportHistoryResponse);
+  rpc ReviewAdministrative (ReviewAdministrativeRequest) returns (ReviewAdministrativeResponse);
+}

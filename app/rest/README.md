@@ -28,5 +28,5 @@ Repetir la misma `idempotencyKey` devuelve el mismo trabajo sin duplicarlo.
 | `UNAUTHENTICATED` | 401 | Falta el token del BFF o es incorrecto. |
 | `BAD_USER_INPUT` | 400 | Cuerpo inválido o con campos desconocidos. |
 | `NOT_FOUND` | 404 | Caso o investigación inexistente o de otro usuario. |
-| `CONFLICT` | 409 | Clave reutilizada con otros datos, trabajo activo del caso o reintento fuera de `FAILED`. |
+| `CONFLICT` | 409 | Clave reutilizada con otro caso, o reintento de un trabajo que no está `FAILED` o ya agotó sus intentos. |
 | `SERVICE_UNAVAILABLE` | 503 (`retryable`) | analysis no disponible para persistir el trabajo. |

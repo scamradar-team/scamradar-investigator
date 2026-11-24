@@ -1,8 +1,10 @@
 # Dependencias de ejecución (versiones fijadas para builds reproducibles)
 anthropic==2.6.0
 fastapi==0.162.2
+grpcio==1.85.3
 httpx2==2.16.0
 mcp==2.3.0
+protobuf==7.36.2
 pydantic==2.14.3
 pydantic-settings==2.16.2
 uvicorn==0.54.0
