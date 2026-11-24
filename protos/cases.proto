@@ -59,8 +59,12 @@ message AnalysisReply { bool found = 1; Analysis analysis = 2; }
 message CreateInvestigationJobRequest {
   string idempotency_key = 1;
   string request_payload_json = 2;
+  string case_id = 3;
 }
-message InvestigationJobRequest { string job_id = 1; }
+message InvestigationJobRequest {
+  string job_id = 1;
+  string failure_code = 2;
+}
 message CompleteInvestigationJobRequest {
   string job_id = 1;
   string result_json = 2;
@@ -72,6 +76,10 @@ message InvestigationJob {
   string request_payload_json = 3;
   string result_json = 4;
   repeated string evidence_references = 5;
+  string case_id = 6;
+  int32 attempt_count = 7;
+  int32 max_attempts = 8;
+  string failure_code = 9;
 }
 service Cases {
   rpc CreateCase(CreateCaseRequest) returns (Case);

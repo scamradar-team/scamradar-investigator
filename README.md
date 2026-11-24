@@ -4,8 +4,8 @@ Servicio en Python (FastAPI) que ejecuta investigaciones automáticas de ofertas
 y un **servidor MCP real** sobre Streamable HTTP. No es un chatbot: no tiene interfaz conversacional.
 
 Estado: entrada REST, agente e informe (SR-T012) conectados por gRPC a scamradar-analysis y
-scamradar-reports (SR-T017). Falta que analysis admita reintentos y guarde el código de fallo:
-ver `docs/persistencia-investigaciones.md`.
+scamradar-reports (SR-T017), incluidos el código de fallo y el reintento sobre los trabajos de
+analysis. Brechas menores pendientes en `docs/persistencia-investigaciones.md`.
 
 ## Arquitectura
 
@@ -49,8 +49,7 @@ Seguridad:
 
 ## Pendiente
 
-- En analysis: reintentos, código de fallo, fechas e intento de cada trabajo, y un trabajo activo por
-  caso (`docs/persistencia-investigaciones.md`). Hasta entonces `/retry` responde `503`.
+- En analysis: fechas de cada trabajo y un solo trabajo activo por caso (`docs/persistencia-investigaciones.md`).
 - TLS en los canales gRPC y autenticación en reports.
 - Reanudar trabajos que quedaron a medias tras un reinicio.
 - Herramientas `get_report_details` y `find_related_cases`.

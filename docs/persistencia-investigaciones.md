@@ -1,6 +1,6 @@
 # Integración con scamradar-analysis: investigaciones
 
-Estado al 23/11/2026 (SR-T017). El investigador no tiene base propia: guarda trabajos e informes en
+Estado al 24/11/2026 (SR-T017), alineado con los cambios de analysis del 23–24/11. El investigador no tiene base propia: guarda trabajos e informes en
 analysis mediante el servicio gRPC `scamradar.cases.v1.Cases` (`protos/cases.proto`).
 Implementación: `app/grpc_clients/analysis_investigations.py`.
 
@@ -18,31 +18,25 @@ propaga sin cambios a la sesión MCP y a analysis. El modelo nunca la ve ni la e
 
 | Paso | Operación de analysis | Notas |
 | --- | --- | --- |
-| Verificar el caso | `GetCase` | Antes de crear el trabajo: un caso ajeno responde `404 NOT_FOUND` sin crear nada. |
-| Aceptar | `CreateInvestigationJob(idempotency_key, request_payload_json)` | Payload `{"kind":"investigation","caseId":…}`. Misma clave y caso → mismo trabajo; misma clave con otro caso → `409 CONFLICT`. |
-| Tomar el trabajo | `StartInvestigationJob` | Solo pasa de `PENDING`; si otro proceso ya lo tomó, la ejecución se descarta sin marcar fallo. |
+| Aceptar | `CreateInvestigationJob(idempotency_key, request_payload_json, case_id)` | analysis verifica que el caso sea del usuario (si no, `404 NOT_FOUND` sin crear nada). Payload `{"kind":"investigation"}`. Misma clave y caso → mismo trabajo; misma clave con otro caso → `409 CONFLICT`. |
+| Tomar el trabajo | `StartInvestigationJob` | Pasa a RUNNING y suma `attempt_count`. Solo desde PENDING o FAILED con intentos disponibles; si otro proceso ya lo tomó, la ejecución se descarta sin marcar fallo. |
 | Leer el caso y el análisis | `GetCase`, `GetAnalysis` | Herramientas MCP `get_case` y `get_analysis_evidence`. |
 | Guardar el informe | `CompleteInvestigationJob(result_json, evidence_references)` | Lo invoca la herramienta MCP `save_investigation_report`. Repetirlo no duplica. |
-| Registrar un fallo | `FailInvestigationJob` | |
-| Consultar para el reintento | `GetInvestigationJob` | |
+| Registrar un fallo | `FailInvestigationJob(job_id, failure_code)` | Solo desde RUNNING; guarda el código del contrato. |
+| Reintentar | `GetInvestigationJob` + `StartInvestigationJob` | `POST /v1/investigations/{id}/retry` verifica que el trabajo esté FAILED y que `attempt_count < max_attempts` (3 por defecto); responde `202` con el mismo id, `PENDING` y `attempt + 1`, y lo vuelve a encolar. Sin intentos disponibles o fuera de FAILED → `409 CONFLICT`. |
+
+Correspondencia con la `Investigation` del BFF: `id` ← `id`, `caseId` ← `case_id`, `attempt` ← `attempt_count`
+(mínimo 1), `failureCode` ← `failure_code` (solo en FAILED), `report` ← `result_json` (solo en COMPLETED).
 
 Los antecedentes se consultan directamente a scamradar-reports (`ListReportHistory`), no a través de analysis.
 
-## Brechas pendientes en analysis (coordinar con la Persona B)
+## Brechas pendientes en analysis
 
-El BFF (`src/investigations/validation.ts`) exige campos que analysis todavía no guarda. Mientras tanto:
-
-| Falta en analysis | Qué hace hoy el investigador | Propuesta |
+| Falta | Qué hace hoy el investigador | Propuesta |
 | --- | --- | --- |
-| Reintento (`FAILED → PENDING`, mismo id, `attempt + 1`) | `POST /v1/investigations/{id}/retry` responde `503 SERVICE_UNAVAILABLE` (o `409` si no está en FAILED). | `RetryInvestigationJob(job_id, idempotency_key)`. |
-| Código de fallo | Lo registra solo en sus logs; un trabajo `FAILED` se informa como `INTERNAL_ERROR`. | Campo `failure_code` en `FailInvestigationJob` y en `InvestigationJob`. |
-| `created_at` / `updated_at` en `InvestigationJob` | Informa la hora de la respuesta. | Agregar ambos campos (UTC, RFC 3339). |
-| `attempt` | Siempre `1`. | Agregar el campo. |
-| Un trabajo activo por caso | No se garantiza: dos claves distintas crean dos trabajos del mismo caso. | Restricción en analysis al crear. |
-| Consulta de la investigación por el BFF (`investigation(id)`) | No aplica al investigador. | El BFF puede usar `GetInvestigationJob` y mapear `result_json`. |
-
-Con esos cambios, el investigador solo necesita actualizar `app/grpc_clients/mapping.py` y la
-operación `retry`.
+| `created_at` / `updated_at` en `InvestigationJob` | Informa la hora de la respuesta. | Exponer los campos que ya existen en la tabla (UTC, RFC 3339). |
+| Un trabajo activo por caso | No se garantiza: dos claves distintas crean dos trabajos del mismo caso. | Rechazar con `ALREADY_EXISTS` al crear si el caso tiene uno PENDING o RUNNING. |
+| Idempotencia del reintento | analysis no guarda la clave del reintento: repetir `/retry` mientras corre responde `409`. | Aceptable para v1; documentado. |
 
 ## Otros pendientes
 

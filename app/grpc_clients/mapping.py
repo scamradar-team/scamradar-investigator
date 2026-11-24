@@ -9,9 +9,9 @@ from app.grpc_clients.generated import cases_pb2, reports_pb2
 from app.investigations.models import FailureCode, Investigation, InvestigationReport, InvestigationStatus
 from app.mcp_server.views import ActivatedRuleView, AnalysisView, CaseView, DomainReport, EvidenceItem
 
-# Clave del payload del trabajo en analysis que guarda el caso investigado.
-CASE_KEY = "caseId"
+# El payload marca el trabajo como investigación; el caso viaja en el campo `case_id` del trabajo.
 PAYLOAD_KIND = "investigation"
+_FAILURE_CODES = {code.value for code in FailureCode}
 
 
 class UnexpectedResponseError(ValueError):
@@ -60,23 +60,24 @@ def to_domain_reports(items: list[reports_pb2.ReportDetail]) -> list[DomainRepor
     return reports
 
 
-def job_payload(case_id: str) -> str:
-    """Payload que se guarda con el trabajo; analysis lo usa para la idempotencia por clave."""
-    return json.dumps({"kind": PAYLOAD_KIND, CASE_KEY: case_id}, sort_keys=True, separators=(",", ":"))
+def job_payload() -> str:
+    """Payload que se guarda con el trabajo. analysis calcula la idempotencia con él y con `case_id`."""
+    return json.dumps({"kind": PAYLOAD_KIND}, sort_keys=True, separators=(",", ":"))
 
 
 def to_investigation(job: cases_pb2.InvestigationJob) -> Investigation:
     """Convierte un trabajo de analysis en la `Investigation` que espera el BFF.
 
-    analysis aún no guarda intento, código de fallo ni fechas (ver docs/persistencia-investigaciones.md):
-    `attempt` es 1, un FAILED se informa como INTERNAL_ERROR y las fechas son las de la respuesta.
+    - `attempt`: intento en curso o último realizado (`attempt_count`, mínimo 1 antes del primero).
+    - `failure_code`: el que guardó analysis; si falta o no es del contrato, INTERNAL_ERROR.
+    - analysis aún no devuelve fechas: se informa la hora de la respuesta (docs/persistencia-investigaciones.md).
     """
     try:
         payload = json.loads(job.request_payload_json or "{}")
         status = InvestigationStatus(job.status)
     except (json.JSONDecodeError, ValueError) as exc:
         raise UnexpectedResponseError("Trabajo con formato inesperado.") from exc
-    if not isinstance(payload, dict) or payload.get("kind") != PAYLOAD_KIND or not isinstance(payload.get(CASE_KEY), str):
+    if not isinstance(payload, dict) or payload.get("kind") != PAYLOAD_KIND or not job.case_id:
         raise UnexpectedResponseError("El trabajo no corresponde a una investigación.")
     report = None
     if status == InvestigationStatus.COMPLETED:
@@ -84,17 +85,25 @@ def to_investigation(job: cases_pb2.InvestigationJob) -> Investigation:
             report = InvestigationReport.model_validate_json(job.result_json)
         except ValidationError as exc:
             raise UnexpectedResponseError("Informe guardado con formato inesperado.") from exc
+    failure = None
+    if status == InvestigationStatus.FAILED:
+        failure = FailureCode(job.failure_code) if job.failure_code in _FAILURE_CODES else FailureCode.INTERNAL_ERROR
     now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     return Investigation(
         id=job.id,
-        case_id=payload[CASE_KEY],
+        case_id=job.case_id,
         status=status,
-        attempt=1,
+        attempt=max(1, job.attempt_count),
         created_at=now,
         updated_at=now,
-        failure_code=FailureCode.INTERNAL_ERROR if status == InvestigationStatus.FAILED else None,
+        failure_code=failure,
         report=report,
     )
+
+
+def can_retry(job: cases_pb2.InvestigationJob) -> bool:
+    """analysis permite volver a tomar un trabajo FAILED mientras queden intentos."""
+    return job.status == InvestigationStatus.FAILED and job.attempt_count < job.max_attempts
 
 
 def report_json(report: InvestigationReport) -> str:

@@ -1,8 +1,9 @@
 """Servidor gRPC de prueba que imita las reglas de scamradar-analysis.
 
-Corren sobre gRPC real (puerto local) para probar los clientes de punta a punta. Reproducen lo que
+Corre sobre gRPC real (puerto local) para probar los clientes de punta a punta. Reproducen lo que
 hace analysis en app/grpc/case_identity.py, interceptors.py y analysis/job_store.py: token interno,
-identidad JSON con UUID, idempotencia por cuenta+clave+payload y transiciones de estado.
+identidad JSON con UUID, caso obligatorio y propio, idempotencia por cuenta+clave+payload+caso,
+intentos (máximo 3), reintento desde FAILED y códigos de fallo del contrato.
 """
 
 import hashlib
@@ -15,6 +16,8 @@ import grpc
 from app.grpc_clients.generated import cases_pb2, cases_pb2_grpc
 
 ANALYSIS_TOKEN = "token-interno-analysis-de-prueba"
+MAX_ATTEMPTS = 3
+_FAILURE_CODES = {"PROVIDER_UNAVAILABLE", "TIME_LIMIT_EXCEEDED", "TOOL_UNAVAILABLE", "INTERNAL_ERROR"}
 _KEYS = {"subjectId", "role", "correlationId", "authVersion"}
 
 
@@ -75,14 +78,20 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
 
     def CreateInvestigationJob(self, request, context):
         subject = _subject(context)
-        digest = hashlib.sha256(json.dumps(json.loads(request.request_payload_json or "{}"), sort_keys=True).encode()).hexdigest()
+        if not request.case_id:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "A case ID is required for an investigation.")
+        if self.cases.get(request.case_id, (None, None))[0] != subject:
+            context.abort(grpc.StatusCode.NOT_FOUND, "Case was not found.")
+        canonical = json.dumps([json.loads(request.request_payload_json or "{}"), request.case_id], sort_keys=True)
+        digest = hashlib.sha256(canonical.encode()).hexdigest()
         for job in self.jobs.values():
             if job["owner"] == subject and job["key"] == request.idempotency_key:
                 if job["hash"] != digest:
                     context.abort(grpc.StatusCode.ALREADY_EXISTS, "Idempotency key was reused with a different payload.")
                 return self._message(job)
         job = {"id": str(uuid.uuid4()), "owner": subject, "key": request.idempotency_key, "hash": digest,
-               "payload": request.request_payload_json, "status": "PENDING", "result": "", "refs": []}
+               "payload": request.request_payload_json, "status": "PENDING", "result": "", "refs": [],
+               "case_id": request.case_id, "attempts": 0, "failure": ""}
         self.jobs[job["id"]] = job
         return self._message(job)
 
@@ -90,10 +99,19 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
         return self._message(self._job(request.job_id, context))
 
     def StartInvestigationJob(self, request, context):
-        return self._move(request.job_id, context, {"PENDING"}, "RUNNING")
+        job = self._job(request.job_id, context)
+        if job["status"] not in {"PENDING", "FAILED"} or job["attempts"] >= MAX_ATTEMPTS:
+            context.abort(grpc.StatusCode.FAILED_PRECONDITION, "Only retryable jobs with attempts remaining can be claimed.")
+        job.update(status="RUNNING", attempts=job["attempts"] + 1, failure="")
+        return self._message(job)
 
     def FailInvestigationJob(self, request, context):
-        return self._move(request.job_id, context, {"PENDING", "RUNNING"}, "FAILED")
+        code = request.failure_code or "INTERNAL_ERROR"
+        if code not in _FAILURE_CODES:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Failure code is not part of the investigation contract.")
+        self._move(request.job_id, context, {"RUNNING"}, "FAILED")
+        self.jobs[request.job_id]["failure"] = code
+        return self._message(self.jobs[request.job_id])
 
     def CompleteInvestigationJob(self, request, context):
         job = self._job(request.job_id, context)
@@ -122,4 +140,6 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
     @staticmethod
     def _message(job: dict) -> cases_pb2.InvestigationJob:
         return cases_pb2.InvestigationJob(id=job["id"], status=job["status"], request_payload_json=job["payload"],
-                                          result_json=job["result"], evidence_references=job["refs"])
+                                          result_json=job["result"], evidence_references=job["refs"],
+                                          case_id=job.get("case_id", ""), attempt_count=job.get("attempts", 0),
+                                          max_attempts=MAX_ATTEMPTS, failure_code=job.get("failure", ""))

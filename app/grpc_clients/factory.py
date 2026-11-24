@@ -32,7 +32,7 @@ def build_service_connections(settings: Settings) -> ServiceConnections:
         cases = AnalysisCasesClient(analysis)
         gateways.cases = cases
         gateways.analysis = cases
-        gateways.investigations = AnalysisInvestigationGateway(analysis, cases)
+        gateways.investigations = AnalysisInvestigationGateway(analysis)
         result.connections.append(analysis)
     if settings.reports_grpc_target:
         reports = GrpcConnection(settings.reports_grpc_target, settings.grpc_timeout_seconds)

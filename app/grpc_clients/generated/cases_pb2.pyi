@@ -150,18 +150,22 @@ class AnalysisReply(_message.Message):
     def __init__(self, found: _Optional[bool] = ..., analysis: _Optional[_Union[Analysis, _Mapping]] = ...) -> None: ...
 
 class CreateInvestigationJobRequest(_message.Message):
-    __slots__ = ("idempotency_key", "request_payload_json")
+    __slots__ = ("idempotency_key", "request_payload_json", "case_id")
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     REQUEST_PAYLOAD_JSON_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
     idempotency_key: str
     request_payload_json: str
-    def __init__(self, idempotency_key: _Optional[str] = ..., request_payload_json: _Optional[str] = ...) -> None: ...
+    case_id: str
+    def __init__(self, idempotency_key: _Optional[str] = ..., request_payload_json: _Optional[str] = ..., case_id: _Optional[str] = ...) -> None: ...
 
 class InvestigationJobRequest(_message.Message):
-    __slots__ = ("job_id",)
+    __slots__ = ("job_id", "failure_code")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
     job_id: str
-    def __init__(self, job_id: _Optional[str] = ...) -> None: ...
+    failure_code: str
+    def __init__(self, job_id: _Optional[str] = ..., failure_code: _Optional[str] = ...) -> None: ...
 
 class CompleteInvestigationJobRequest(_message.Message):
     __slots__ = ("job_id", "result_json", "evidence_references")
@@ -174,15 +178,23 @@ class CompleteInvestigationJobRequest(_message.Message):
     def __init__(self, job_id: _Optional[str] = ..., result_json: _Optional[str] = ..., evidence_references: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class InvestigationJob(_message.Message):
-    __slots__ = ("id", "status", "request_payload_json", "result_json", "evidence_references")
+    __slots__ = ("id", "status", "request_payload_json", "result_json", "evidence_references", "case_id", "attempt_count", "max_attempts", "failure_code")
     ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     REQUEST_PAYLOAD_JSON_FIELD_NUMBER: _ClassVar[int]
     RESULT_JSON_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_REFERENCES_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPT_COUNT_FIELD_NUMBER: _ClassVar[int]
+    MAX_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
     id: str
     status: str
     request_payload_json: str
     result_json: str
     evidence_references: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., request_payload_json: _Optional[str] = ..., result_json: _Optional[str] = ..., evidence_references: _Optional[_Iterable[str]] = ...) -> None: ...
+    case_id: str
+    attempt_count: int
+    max_attempts: int
+    failure_code: str
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., request_payload_json: _Optional[str] = ..., result_json: _Optional[str] = ..., evidence_references: _Optional[_Iterable[str]] = ..., case_id: _Optional[str] = ..., attempt_count: _Optional[int] = ..., max_attempts: _Optional[int] = ..., failure_code: _Optional[str] = ...) -> None: ...
