@@ -14,6 +14,7 @@ from uuid import UUID
 import grpc
 
 from app.grpc_clients.generated import cases_pb2, cases_pb2_grpc
+from tests.grpc_fakes.jobs import retry_job, job_message, now
 
 ANALYSIS_TOKEN = "token-interno-analysis-de-prueba"
 MAX_ATTEMPTS = 3
@@ -43,6 +44,7 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
         self.cases: dict[str, tuple[str, cases_pb2.Case]] = {}
         self.analyses: dict[str, cases_pb2.Analysis] = {}
         self.jobs: dict[str, dict] = {}
+        self.retries = {}
 
     def add_case(self, owner: str, text: str, url: str | None = None, domain: str | None = None, evidence: bool = True) -> str:
         case_id = str(uuid.uuid4())
@@ -89,20 +91,25 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
                 if job["hash"] != digest:
                     context.abort(grpc.StatusCode.ALREADY_EXISTS, "Idempotency key was reused with a different payload.")
                 return self._message(job)
+        if any(j.get("case_id") == request.case_id and j["status"] in {"PENDING", "RUNNING"} for j in self.jobs.values()):
+            context.abort(grpc.StatusCode.ALREADY_EXISTS, "El caso ya tiene una investigación activa.")
         job = {"id": str(uuid.uuid4()), "owner": subject, "key": request.idempotency_key, "hash": digest,
                "payload": request.request_payload_json, "status": "PENDING", "result": "", "refs": [],
-               "case_id": request.case_id, "attempts": 0, "failure": ""}
+               "case_id": request.case_id, "attempts": 0, "failure": "", "created_at": now(), "updated_at": now()}
         self.jobs[job["id"]] = job
         return self._message(job)
 
     def GetInvestigationJob(self, request, context):
         return self._message(self._job(request.job_id, context))
 
+    def RetryInvestigationJob(self, request, context):
+        return retry_job(self, request, context)
+
     def StartInvestigationJob(self, request, context):
         job = self._job(request.job_id, context)
-        if job["status"] not in {"PENDING", "FAILED"} or job["attempts"] >= MAX_ATTEMPTS:
+        if job["status"] != "PENDING" or job["attempts"] >= MAX_ATTEMPTS:
             context.abort(grpc.StatusCode.FAILED_PRECONDITION, "Only retryable jobs with attempts remaining can be claimed.")
-        job.update(status="RUNNING", attempts=job["attempts"] + 1, failure="")
+        job.update(status="RUNNING", attempts=job["attempts"] + 1, failure="", updated_at=now())
         return self._message(job)
 
     def FailInvestigationJob(self, request, context):
@@ -134,12 +141,7 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
         job = self._job(job_id, context)
         if job["status"] not in allowed:
             context.abort(grpc.StatusCode.FAILED_PRECONDITION, "Invalid transition.")
-        job["status"] = target
+        job["status"], job["updated_at"] = target, now()
         return self._message(job)
 
-    @staticmethod
-    def _message(job: dict) -> cases_pb2.InvestigationJob:
-        return cases_pb2.InvestigationJob(id=job["id"], status=job["status"], request_payload_json=job["payload"],
-                                          result_json=job["result"], evidence_references=job["refs"],
-                                          case_id=job.get("case_id", ""), attempt_count=job.get("attempts", 0),
-                                          max_attempts=MAX_ATTEMPTS, failure_code=job.get("failure", ""))
+    _message = staticmethod(job_message)

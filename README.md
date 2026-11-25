@@ -49,7 +49,6 @@ Seguridad:
 
 ## Pendiente
 
-- En analysis: fechas de cada trabajo y un solo trabajo activo por caso (`docs/persistencia-investigaciones.md`).
 - TLS en los canales gRPC y autenticación en reports.
 - Reanudar trabajos que quedaron a medias tras un reinicio.
 - Herramientas `get_report_details` y `find_related_cases`.

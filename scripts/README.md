@@ -11,3 +11,7 @@ Comprobaciones controladas con el proveedor real. No forman parte de las pruebas
 
 - `generate_protos.py`: `python -m scripts.generate_protos`. Regenera `app/grpc_clients/generated/`
   desde `protos/` (requiere `grpcio-tools`, en `requirements-dev.txt`).
+
+- `compact_case_bindings.py`: compact_case_bindings(output) escribe el puente de Cases hacia
+  enlaces propios cubiertos por pruebas y agrupa anotaciones del .pyi sin quitar sus tipos.
+  generate_protos lo invoca después de protoc; no cambia números de campos ni rutas RPC.

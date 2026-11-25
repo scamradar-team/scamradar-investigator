@@ -81,7 +81,7 @@ async def test_failure_code_is_saved_and_retry_uses_next_attempt(grpc_backends: 
     upcoming, schedule = await gw.retry(job.id, ME, "r-1")
     assert schedule and (upcoming.id, upcoming.status, upcoming.attempt, upcoming.failure_code) == (
         job.id, InvestigationStatus.PENDING, 2, None)
-    await gw.mark_running(job.id, ME)  # analysis vuelve a tomar el trabajo FAILED
+    await gw.mark_running(job.id, ME)  # analysis toma el PENDING aceptado por Retry
     assert grpc_backends.cases.jobs[job.id]["attempts"] == 2
     with pytest.raises(InvestigationNotFoundError):
         await gw.retry(job.id, identity_for(OTHER), "r-2")
@@ -91,7 +91,9 @@ async def test_retry_is_rejected_when_attempts_are_exhausted(grpc_backends: Grpc
     case_id = grpc_backends.cases.add_case(OWNER, "x")
     gw = gateway(grpc_backends)
     job, _ = await gw.create(case_id, ME, "k-max")
-    for _ in range(3):
+    for attempt in range(3):
+        if attempt:
+            await gw.retry(job.id, ME, f"retry-{attempt}")
         await gw.mark_running(job.id, ME)
         await gw.fail(job.id, ME, FailureCode.TIME_LIMIT_EXCEEDED)
     with pytest.raises(InvestigationConflictError):
@@ -111,3 +113,28 @@ async def test_unreachable_analysis_is_persistence_unavailable() -> None:
         await gw.create("c", ME, "k")
     with pytest.raises(PersistenceUnavailableError):
         await gw.mark_running("j", ME)
+
+
+async def test_retry_replays_completed_work_and_preserves_persisted_dates(grpc_backends: GrpcBackends) -> None:
+    case_id = grpc_backends.cases.add_case(OWNER, "Oferta")
+    gw = gateway(grpc_backends)
+    job, _ = await gw.create(case_id, ME, "stable-dates")
+    await gw.mark_running(job.id, ME)
+    await gw.fail(job.id, ME, FailureCode.PROVIDER_UNAVAILABLE)
+    await gw.retry(job.id, ME, "stable-retry")
+    await gw.mark_running(job.id, ME)
+    await gw.complete(job.id, ME, REPORT)
+    first, schedule = await gw.retry(job.id, ME, "stable-retry")
+    repeated, _ = await gw.retry(job.id, ME, "stable-retry")
+    assert not schedule and first.status == InvestigationStatus.COMPLETED
+    assert first.created_at == job.created_at == repeated.created_at
+    assert first.updated_at == repeated.updated_at and first.report == REPORT
+
+
+async def test_missing_persisted_dates_are_rejected_instead_of_invented(grpc_backends: GrpcBackends) -> None:
+    case_id = grpc_backends.cases.add_case(OWNER, "Oferta")
+    gw = gateway(grpc_backends)
+    job, _ = await gw.create(case_id, ME, "missing-dates")
+    grpc_backends.cases.jobs[job.id]["created_at"] = ""
+    with pytest.raises(InvestigationNotFoundError):
+        await gw.create(case_id, ME, "missing-dates")
