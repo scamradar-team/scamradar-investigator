@@ -65,6 +65,10 @@ message InvestigationJobRequest {
   string job_id = 1;
   string failure_code = 2;
 }
+message RetryInvestigationJobRequest {
+  string job_id = 1;
+  string idempotency_key = 2;
+}
 message CompleteInvestigationJobRequest {
   string job_id = 1;
   string result_json = 2;
@@ -80,6 +84,8 @@ message InvestigationJob {
   int32 attempt_count = 7;
   int32 max_attempts = 8;
   string failure_code = 9;
+  string created_at = 10;
+  string updated_at = 11;
 }
 service Cases {
   rpc CreateCase(CreateCaseRequest) returns (Case);
@@ -87,6 +93,7 @@ service Cases {
   rpc GetAnalysis(CaseRequest) returns (AnalysisReply);
   rpc CreateInvestigationJob(CreateInvestigationJobRequest) returns (InvestigationJob);
   rpc GetInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);
+  rpc RetryInvestigationJob(RetryInvestigationJobRequest) returns (InvestigationJob);
   rpc StartInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);
   rpc CompleteInvestigationJob(CompleteInvestigationJobRequest) returns (InvestigationJob);
   rpc FailInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);

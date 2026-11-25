@@ -4,7 +4,7 @@ import grpc
 
 from app.grpc_clients.connection import CONFLICT_CODES, NOT_FOUND_CODES, GrpcConnection, describe, status_of
 from app.grpc_clients.generated import cases_pb2, cases_pb2_grpc
-from app.grpc_clients.mapping import UnexpectedResponseError, can_retry, job_payload, report_json, to_investigation
+from app.grpc_clients.mapping import UnexpectedResponseError, job_payload, report_json, to_investigation
 from app.identity import IdentityContext
 from app.investigations.gateway import (
     InvestigationConflictError,
@@ -20,9 +20,8 @@ class AnalysisInvestigationGateway:
     """Implementa `InvestigationGateway` sobre los trabajos de analysis.
 
     - analysis valida que el caso sea del usuario y aplica la idempotencia por clave y caso.
-    - Reintento: analysis no tiene una operación aparte; `StartInvestigationJob` vuelve a tomar un
-      trabajo FAILED mientras queden intentos (`max_attempts`) y suma `attempt_count`.
-    - Pendiente en analysis: fechas del trabajo (ver docs/persistencia-investigaciones.md).
+    - RetryInvestigationJob persiste la clave y acepta el reintento de forma atómica.
+    - Las fechas provienen del registro persistido, sin sustituirlas por la hora de lectura.
     """
 
     def __init__(self, connection: GrpcConnection) -> None:
@@ -36,15 +35,13 @@ class AnalysisInvestigationGateway:
         return investigation, investigation.status == InvestigationStatus.PENDING
 
     async def retry(self, investigation_id: str, identity: IdentityContext, idempotency_key: str) -> tuple[Investigation, bool]:
-        job = await self._call("GetInvestigationJob", cases_pb2.InvestigationJobRequest(job_id=investigation_id), identity)
-        current = self._map(job)
-        if not can_retry(job):
-            raise InvestigationConflictError("Solo se reintenta una investigación fallida con intentos disponibles.")
-        # El trabajo queda listo para el siguiente intento; analysis lo pasa a RUNNING al tomarlo.
-        upcoming = current.model_copy(
-            update={"status": InvestigationStatus.PENDING, "attempt": job.attempt_count + 1, "failure_code": None}
+        self._map(await self._call("GetInvestigationJob",
+                                   cases_pb2.InvestigationJobRequest(job_id=investigation_id), identity))
+        request = cases_pb2.RetryInvestigationJobRequest(
+            job_id=investigation_id, idempotency_key=idempotency_key,
         )
-        return upcoming, True
+        investigation = self._map(await self._call("RetryInvestigationJob", request, identity))
+        return investigation, investigation.status == InvestigationStatus.PENDING
 
     async def mark_running(self, investigation_id: str, identity: IdentityContext) -> None:
         await self._call("StartInvestigationJob", cases_pb2.InvestigationJobRequest(job_id=investigation_id), identity)

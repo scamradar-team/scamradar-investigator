@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from grpc_tools import protoc
+from scripts.compact_case_bindings import compact_case_bindings
 
 ROOT = Path(__file__).resolve().parent.parent
 PROTOS = ROOT / "protos"
@@ -27,6 +28,7 @@ def main() -> int:
         text = generated.read_text(encoding="utf-8")
         fixed = re.sub(r"^import (\w+_pb2) as", r"from . import \1 as", text, flags=re.MULTILINE)
         generated.write_text(fixed, encoding="utf-8")
+    compact_case_bindings(OUTPUT)
     print(f"Stubs generados en {OUTPUT.relative_to(ROOT)}: {', '.join(files)}")
     return 0
 

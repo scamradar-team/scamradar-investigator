@@ -18,7 +18,8 @@ Requiere `Authorization: Bearer <BFF_INTERNAL_TOKEN>` (`require_bff`).
 `identity` = `{ subjectId, role, correlationId, authVersion: 1 }`, armado por el BFF desde el JWT.
 `Investigation` = `{ id, caseId, status, attempt, createdAt, updatedAt, failureCode, report }`.
 La respuesta no espera al agente; el estado se consulta a través del BFF y analysis.
-Repetir la misma `idempotencyKey` devuelve el mismo trabajo sin duplicarlo.
+Repetir la misma `idempotencyKey` devuelve el mismo trabajo y su estado actual sin duplicarlo,
+también para reintentos ya aceptados. Las fechas proceden de analysis.
 
 ## errors.py
 - `register_error_handlers(app)`: respuestas `{ "error": { "code", "retryable" } }`.

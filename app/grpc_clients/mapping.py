@@ -1,7 +1,7 @@
 """Conversión de mensajes gRPC de analysis y reports a las vistas que usa el investigador."""
 
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 
 from pydantic import ValidationError
 
@@ -68,9 +68,9 @@ def job_payload() -> str:
 def to_investigation(job: cases_pb2.InvestigationJob) -> Investigation:
     """Convierte un trabajo de analysis en la `Investigation` que espera el BFF.
 
-    - `attempt`: intento en curso o último realizado (`attempt_count`, mínimo 1 antes del primero).
+    - `attempt`: próximo intento en PENDING; intento en curso o último realizado en los demás estados.
     - `failure_code`: el que guardó analysis; si falta o no es del contrato, INTERNAL_ERROR.
-    - analysis aún no devuelve fechas: se informa la hora de la respuesta (docs/persistencia-investigaciones.md).
+    - Las fechas deben ser UTC u otro desplazamiento explícito y proceder de analysis.
     """
     try:
         payload = json.loads(job.request_payload_json or "{}")
@@ -88,22 +88,23 @@ def to_investigation(job: cases_pb2.InvestigationJob) -> Investigation:
     failure = None
     if status == InvestigationStatus.FAILED:
         failure = FailureCode(job.failure_code) if job.failure_code in _FAILURE_CODES else FailureCode.INTERNAL_ERROR
-    now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    for value in (job.created_at, job.updated_at):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.utcoffset() is None:
+                raise ValueError()
+        except (ValueError, AttributeError) as exc:
+            raise UnexpectedResponseError("Faltan fechas persistidas válidas.") from exc
     return Investigation(
         id=job.id,
         case_id=job.case_id,
         status=status,
-        attempt=max(1, job.attempt_count),
-        created_at=now,
-        updated_at=now,
+        attempt=max(1, job.attempt_count + int(status == InvestigationStatus.PENDING)),
+        created_at=job.created_at,
+        updated_at=job.updated_at,
         failure_code=failure,
         report=report,
     )
-
-
-def can_retry(job: cases_pb2.InvestigationJob) -> bool:
-    """analysis permite volver a tomar un trabajo FAILED mientras queden intentos."""
-    return job.status == InvestigationStatus.FAILED and job.attempt_count < job.max_attempts
 
 
 def report_json(report: InvestigationReport) -> str:

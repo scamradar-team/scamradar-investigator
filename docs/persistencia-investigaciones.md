@@ -23,20 +23,28 @@ propaga sin cambios a la sesión MCP y a analysis. El modelo nunca la ve ni la e
 | Leer el caso y el análisis | `GetCase`, `GetAnalysis` | Herramientas MCP `get_case` y `get_analysis_evidence`. |
 | Guardar el informe | `CompleteInvestigationJob(result_json, evidence_references)` | Lo invoca la herramienta MCP `save_investigation_report`. Repetirlo no duplica. |
 | Registrar un fallo | `FailInvestigationJob(job_id, failure_code)` | Solo desde RUNNING; guarda el código del contrato. |
-| Reintentar | `GetInvestigationJob` + `StartInvestigationJob` | `POST /v1/investigations/{id}/retry` verifica que el trabajo esté FAILED y que `attempt_count < max_attempts` (3 por defecto); responde `202` con el mismo id, `PENDING` y `attempt + 1`, y lo vuelve a encolar. Sin intentos disponibles o fuera de FAILED → `409 CONFLICT`. |
+| Reintentar | `RetryInvestigationJob` + `StartInvestigationJob` | `POST /v1/investigations/{id}/retry` verifica que el trabajo esté FAILED y que `attempt_count < max_attempts` (3 por defecto); persiste la clave y responde `202` con el mismo id y su estado actual; solo encola PENDING. Con clave nueva, sin intentos disponibles o fuera de FAILED → `409 CONFLICT`. |
 
 Correspondencia con la `Investigation` del BFF: `id` ← `id`, `caseId` ← `case_id`, `attempt` ← `attempt_count`
-(mínimo 1), `failureCode` ← `failure_code` (solo en FAILED), `report` ← `result_json` (solo en COMPLETED).
+(PENDING muestra el próximo intento; los demás, el actual), `failureCode` ← `failure_code` (solo en FAILED), `report` ← `result_json` (solo en COMPLETED).
 
 Los antecedentes se consultan directamente a scamradar-reports (`ListReportHistory`), no a través de analysis.
 
-## Brechas pendientes en analysis
+## Fechas, concurrencia e idempotencia
 
-| Falta | Qué hace hoy el investigador | Propuesta |
-| --- | --- | --- |
-| `created_at` / `updated_at` en `InvestigationJob` | Informa la hora de la respuesta. | Exponer los campos que ya existen en la tabla (UTC, RFC 3339). |
-| Un trabajo activo por caso | No se garantiza: dos claves distintas crean dos trabajos del mismo caso. | Rechazar con `ALREADY_EXISTS` al crear si el caso tiene uno PENDING o RUNNING. |
-| Idempotencia del reintento | analysis no guarda la clave del reintento: repetir `/retry` mientras corre responde `409`. | Aceptable para v1; documentado. |
+InvestigationJob incluye created_at y updated_at persistidos en UTC. El cliente los conserva;
+si faltan o no contienen zona horaria, rechaza la respuesta en lugar de inventar fechas.
+
+RetryInvestigationJob(job_id, idempotency_key) acepta el reintento atómicamente y devuelve
+el estado persistido. La misma clave devuelve el mismo trabajo y estado actual durante PENDING,
+RUNNING o COMPLETED, sin un intento adicional. Una clave nueva solo admite FAILED con intentos
+restantes. El cliente programa ejecución solo si recibe PENDING. Start toma exclusivamente
+PENDING; attempt_count aumenta entonces. En la presentación, un PENDING muestra el próximo
+intento (attempt_count + 1), mientras RUNNING y los estados terminales muestran el actual.
+
+Análisis garantiza un único trabajo activo por caso mediante índice único parcial. Mantiene
+separadas las claves por usuario y operación; reutilizar una clave de reintento con otro trabajo
+produce conflicto. Actualizar ambos servicios antes de habilitar reintentos con este contrato.
 
 ## Otros pendientes
 
