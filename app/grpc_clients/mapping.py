@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.grpc_clients.generated import cases_pb2, reports_pb2
 from app.investigations.models import FailureCode, Investigation, InvestigationReport, InvestigationStatus
-from app.mcp_server.views import ActivatedRuleView, AnalysisView, CaseView, DomainReport, EvidenceItem
+from app.mcp_server.views import ActivatedRuleView, AnalysisView, CaseView, DomainReport, EvidenceItem, ReportDetailView
 
 # El payload marca el trabajo como investigación; el caso viaja en el campo `case_id` del trabajo.
 PAYLOAD_KIND = "investigation"
@@ -58,6 +58,24 @@ def to_domain_reports(items: list[reports_pb2.ReportDetail]) -> list[DomainRepor
         if status in {"PENDING", "VALIDATED", "DISCARDED"}:
             reports.append(DomainReport(report_id=item.report_id, status=status, created_at=item.created_at))  # type: ignore[arg-type]
     return reports
+
+
+MAX_REPORT_TEXT = 1000
+
+
+def to_report_detail(item: reports_pb2.ReportDetail) -> ReportDetailView:
+    """Detalle permitido: recorta el texto libre y omite las referencias de evidencia.
+
+    Raises: UnexpectedResponseError si el estado no es PENDING, VALIDATED ni DISCARDED.
+    """
+    status = reports_pb2.ReviewStatus.Name(item.review_status)
+    if status not in {"PENDING", "VALIDATED", "DISCARDED"}:
+        raise UnexpectedResponseError("Estado de reporte desconocido.")
+    return ReportDetailView(
+        report_id=item.report_id, domain=item.normalized_domain, status=status, verified=status == "VALIDATED",  # type: ignore[arg-type]
+        created_at=item.created_at, title=item.title[:200], description=item.description[:MAX_REPORT_TEXT],
+        evidence_count=len(item.evidence_references),
+    )
 
 
 def job_payload() -> str:

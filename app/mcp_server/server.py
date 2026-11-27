@@ -8,6 +8,7 @@ from app.mcp_server.gateways import Gateways
 from app.mcp_server.tools.find_domain_reports import register_find_domain_reports
 from app.mcp_server.tools.get_analysis_evidence import register_get_analysis_evidence
 from app.mcp_server.tools.get_case import register_get_case
+from app.mcp_server.tools.get_report_details import register_get_report_details
 from app.mcp_server.tools.save_investigation_report import register_save_investigation_report
 
 SERVER_NAME = "scamradar-investigator"
@@ -26,6 +27,7 @@ def build_mcp_server(gateways: Gateways) -> MCPServer:
     register_get_case(server, gateways.cases)
     register_get_analysis_evidence(server, gateways.analysis)
     register_find_domain_reports(server, gateways.reports)
+    register_get_report_details(server, gateways.reports)
     register_save_investigation_report(server, gateways.investigations)
     return server
 

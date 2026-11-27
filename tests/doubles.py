@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from app.identity import IdentityContext
 from app.investigations.gateway import InvestigationConflictError, InvestigationNotFoundError
 from app.investigations.models import FailureCode, Investigation, InvestigationReport, InvestigationStatus
-from app.mcp_server.gateways import AnalysisView, CaseNotFoundError, CaseView, DomainReport, EvidenceItem, Gateways
+from app.mcp_server.gateways import (
+    AnalysisView, CaseNotFoundError, CaseView, DomainReport, EvidenceItem, Gateways, ReportDetailView, ReportNotFoundError,
+)
 
 OWNER = "5f0c2a8e-1b3d-4c6e-9f7a-0b1c2d3e4f50"
 OTHER = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
@@ -42,6 +44,13 @@ class InMemoryBackend:
             DomainReport(report_id="rep_ok", status="VALIDATED", created_at="2026-11-01T00:00:00Z"),
             DomainReport(report_id="rep_pending", status="PENDING", created_at="2026-11-05T00:00:00Z"),
         ]
+        self.report_details: dict[tuple[str, str], ReportDetailView] = {
+            ("rep_pending", "tienda.example.test"): ReportDetailView(
+                report_id="rep_pending", domain="tienda.example.test", status="PENDING", verified=False,
+                created_at="2026-11-05T00:00:00Z", title="Cobro por adelantado", description="Pidieron transferir antes.",
+                evidence_count=1,
+            ),
+        }
 
     def add_case(self, case_id: str, owner: str, text: str, url: str | None = None) -> None:
         self.cases[case_id] = (owner, CaseView(case_id=case_id, offer_text=text, offer_url=url, created_at=_now()))
@@ -61,6 +70,12 @@ class InMemoryBackend:
 
     async def find_domain_reports(self, domain: str) -> list[DomainReport]:
         return self.reports.get(domain, [])
+
+    async def get_report_details(self, report_id: str, domain: str) -> ReportDetailView:
+        detail = self.report_details.get((report_id, domain))
+        if detail is None:
+            raise ReportNotFoundError(report_id)
+        return detail
 
     def _owned(self, investigation_id: str, subject_id: str) -> Investigation:
         if self.owners.get(investigation_id) != subject_id:

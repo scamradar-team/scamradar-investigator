@@ -14,6 +14,12 @@ _DOMAIN = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+
 MAX_REPORTS = 50
 
 
+def normalize_domain(domain: str) -> str | None:
+    """Minúsculas y sin punto final; None si no es un hostname válido (sin esquema, ruta, puerto ni IP)."""
+    normalized = domain.strip().lower().rstrip(".")
+    return normalized if _DOMAIN.fullmatch(normalized) else None
+
+
 class DomainReportsResult(BaseModel):
     """La ausencia de reportes no significa que el dominio sea seguro."""
 
@@ -37,8 +43,8 @@ def register_find_domain_reports(server: MCPServer, gateway: ReportsGateway) -> 
     )
     async def find_domain_reports(domain: str, ctx: Context) -> DomainReportsResult:
         read_actor(ctx)
-        normalized = domain.strip().lower().rstrip(".")
-        if not _DOMAIN.fullmatch(normalized):
+        normalized = normalize_domain(domain)
+        if normalized is None:
             raise ToolError("Dominio inválido: usa solo el hostname, sin esquema ni ruta.")
         try:
             reports = (await gateway.find_domain_reports(normalized))[:MAX_REPORTS]
