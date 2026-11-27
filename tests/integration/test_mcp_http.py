@@ -51,7 +51,9 @@ async def test_dependencies_endpoint_reports_discovered_tools(live_server: LiveS
         response = await http.get(f"{live_server.url}/health/dependencies")
     body = response.json()
     assert response.status_code == 200
-    assert sorted(body["mcp_tools"]) == ["find_domain_reports", "get_analysis_evidence", "get_case", "save_investigation_report"]
+    assert sorted(body["mcp_tools"]) == [
+        "find_domain_reports", "get_analysis_evidence", "get_case", "get_report_details", "save_investigation_report",
+    ]
     assert body["status"] == "ok"
 
 
@@ -80,3 +82,13 @@ async def test_rejects_session_without_valid_identity(live_server: LiveServer) -
     async with httpx2.AsyncClient() as http:
         response = await http.post(f"{live_server.url}/mcp/", json=body, headers=headers)
     assert "Falta el usuario de la investigación" in response.text
+
+
+async def test_report_details_over_http_requires_matching_domain(live_server: LiveServer) -> None:
+    async with McpToolClient(f"{live_server.url}/mcp/", TEST_TOKEN, identity=identity_for()) as client:
+        detail = await client.call_tool("get_report_details", {"report_id": "rep_pending", "domain": "Tienda.Example.test."})
+        with pytest.raises(McpToolError, match="no existe para ese dominio"):
+            await client.call_tool("get_report_details", {"report_id": "rep_pending", "domain": "otro.example.test"})
+        with pytest.raises(McpToolError, match="inválido"):
+            await client.call_tool("get_report_details", {"report_id": "../x", "domain": "tienda.example.test"})
+    assert (detail["status"], detail["verified"], detail["evidence_count"]) == ("PENDING", False, 1)

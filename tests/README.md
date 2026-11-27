@@ -16,6 +16,8 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 | `unit/test_report.py` | Validación del informe e identificadores citables. |
 | `unit/test_rest_investigations.py` | Token del BFF, 202, idempotencia, errores 400/404/409/503 y reintento. |
 | `unit/test_get_case_tool.py` | Esquemas tipados de las herramientas y gateways sin configurar. |
+| `unit/test_report_details.py` | `get_report_details`: proyección mínima, texto recortado, estados, dominio ajeno o id inválido, servicio caído y esquema marcado como no confiable. |
+| `unit/test_prompt_injection.py` | Instrucciones maliciosas en oferta y reporte: un modelo que las obedece no puede guardar, validar, abrir URLs, cambiar el caso ni citar ids inventados. |
 | `unit/test_provider.py` | Proveedor Anthropic con cliente simulado: estados, conversión de bloques y errores sin filtrar la clave. |
 | `unit/test_config_and_auth.py`, `unit/test_health.py` | Configuración, token interno de MCP y salud. |
 | `integration/test_mcp_http.py` | Descubrimiento e invocación por **Streamable HTTP real**, autorización por usuario y 401 sin token. |

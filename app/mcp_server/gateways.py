@@ -16,16 +16,22 @@ from app.mcp_server.views import (
     CaseView,
     DomainReport,
     EvidenceItem,
+    ReportDetailView,
 )
 
 __all__ = [
     "ActivatedRuleView", "AnalysisGateway", "AnalysisView", "CaseGateway", "CaseNotFoundError", "CaseView",
-    "DomainReport", "EvidenceItem", "GatewayUnavailableError", "Gateways", "ReportsGateway",
+    "DomainReport", "EvidenceItem", "GatewayUnavailableError", "Gateways", "ReportDetailView", "ReportNotFoundError",
+    "ReportsGateway",
 ]
 
 
 class CaseNotFoundError(Exception):
     """El caso no existe o no pertenece al usuario de la investigación (no se distingue)."""
+
+
+class ReportNotFoundError(Exception):
+    """El reporte no existe para el dominio indicado (o sus identificadores no son válidos)."""
 
 
 class GatewayUnavailableError(Exception):
@@ -61,6 +67,10 @@ class ReportsGateway(Protocol):
         """Raises: GatewayUnavailableError."""
         ...
 
+    async def get_report_details(self, report_id: str, domain: str) -> ReportDetailView:
+        """Detalle de un reporte de ese dominio. Raises: ReportNotFoundError, GatewayUnavailableError."""
+        ...
+
 
 class UnconfiguredCaseGateway:
     """Se usa cuando no se configuró ANALYSIS_GRPC_TARGET."""
@@ -80,6 +90,9 @@ class UnconfiguredReportsGateway:
     """Se usa cuando no se configuró REPORTS_GRPC_TARGET."""
 
     async def find_domain_reports(self, domain: str) -> list[DomainReport]:
+        raise GatewayUnavailableError("La consulta de reportes a scamradar-reports no está configurada (REPORTS_GRPC_TARGET).")
+
+    async def get_report_details(self, report_id: str, domain: str) -> ReportDetailView:
         raise GatewayUnavailableError("La consulta de reportes a scamradar-reports no está configurada (REPORTS_GRPC_TARGET).")
 
 

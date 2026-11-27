@@ -14,12 +14,14 @@ Servidor MCP (SDK oficial `mcp` 2.x, `MCPServer`) expuesto por Streamable HTTP e
 ## views.py
 - Datos que ven las herramientas: `CaseView` (incluye `domain`), `AnalysisView` (puntuación, banda,
   versión de reglas, `activated_rules`, `evidence` con `excerpt`), `ActivatedRuleView`, `EvidenceItem`,
-  `DomainReport` (sin texto libre ni denunciante).
+  `DomainReport` (sin texto libre ni denunciante) y `ReportDetailView` (estado, `verified`, título y
+  descripción recortados como datos no confiables, cantidad de evidencias sin exponerlas).
 
 ## gateways.py
 - Puertos (Protocol): `CaseGateway.get_case`, `AnalysisGateway.get_analysis` (None si aún no hay
-  análisis), `ReportsGateway.find_domain_reports`. Reciben la `IdentityContext` del usuario.
-- `CaseNotFoundError`, `GatewayUnavailableError`.
+  análisis), `ReportsGateway.find_domain_reports` y `ReportsGateway.get_report_details(report_id, domain)`. Reciben la
+  `IdentityContext` del usuario cuando el dato es privado.
+- `CaseNotFoundError`, `ReportNotFoundError`, `GatewayUnavailableError`.
 - `Unconfigured*Gateway`: se usan si falta el destino gRPC; fallan nombrando la variable que falta.
 - `Gateways`: agrupa los cuatro accesos. Los reales los arma `app/grpc_clients/factory.py`.
 
@@ -32,6 +34,8 @@ Todas leen la identidad del usuario de la cabecera `x-scamradar-identity` (`read
 | `get_case(case_id)` | `get_case.py` | Caso del usuario; mismo error si no existe o es ajeno. |
 | `get_analysis_evidence(case_id)` | `get_analysis_evidence.py` | Puntuación, versión de reglas y evidencias; `available: false` si no hay análisis. |
 | `find_domain_reports(domain)` | `find_domain_reports.py` | Reportes del dominio con conteo por estado (máximo 50); valida que sea un hostname. |
+| `get_report_details(report_id, domain)` | `get_report_details.py` | Detalle de un reporte solo si pertenece a ese dominio; texto libre recortado y marcado como no confiable. |
 | `save_investigation_report(investigation_id, report)` | `save_investigation_report.py` | Guarda el informe validado. La llama el ejecutor, no el modelo. |
 
-Pendientes: `get_report_details` y `find_related_cases`.
+Pendiente: `find_related_cases` (necesita una operación nueva en analysis; ver `docs/find-related-cases.md`).
+`find_domain_reports.normalize_domain(domain)` normaliza el hostname para ambas herramientas de reportes.

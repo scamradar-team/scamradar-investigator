@@ -5,4 +5,5 @@
   en memoria; usa jobs.py para reintentos y serialización. No demuestra persistencia real.
 - jobs.py: now() produce fechas del doble; job_message(job) serializa el trabajo sin cambiar
   sus fechas; retry_job(server, request, context) conserva claves y simula el límite de activos.
-- reports.py: FakeReports conserva antecedentes de prueba utilizados por el cliente gRPC.
+- reports.py: FakeReports conserva antecedentes de prueba; imita ListReportHistory (sin DISCARDED) y
+  GetReportDetail (id con formato UUID, búsqueda por id y dominio).
