@@ -6,9 +6,13 @@ from app.grpc_clients.connection import NOT_FOUND_CODES, GrpcConnection, describ
 from app.grpc_clients.generated import cases_pb2, cases_pb2_grpc
 from app.grpc_clients.mapping import UnexpectedResponseError, to_analysis, to_case
 from app.identity import IdentityContext
-from app.mcp_server.gateways import AnalysisView, CaseNotFoundError, CaseView, GatewayUnavailableError
+from app.mcp_server.gateways import AnalysisView, CaseNotFoundError, CaseView, GatewayUnavailableError, RelatedCaseView
+from app.mcp_server.related_cases import find_related
 
 SERVICE = "scamradar-analysis"
+# ListCases devuelve como máximo 100 casos por página; se revisan hasta 500 casos recientes.
+PAGE_SIZE = 100
+MAX_PAGES = 5
 
 
 class AnalysisCasesClient:
@@ -50,6 +54,26 @@ class AnalysisCasesClient:
             return to_analysis(reply.analysis)
         except UnexpectedResponseError as exc:
             raise GatewayUnavailableError(f"{SERVICE} devolvió un análisis con formato inesperado.") from exc
+
+    async def find_related_cases(self, case_id: str, identity: IdentityContext) -> list[RelatedCaseView]:
+        """Compara el caso con los casos recientes del mismo usuario obtenidos con `ListCases`."""
+        target = await self.get_case(case_id, identity)
+        candidates: list[CaseView] = []
+        after = ""
+        for _ in range(MAX_PAGES):
+            try:
+                page = await self._stub().ListCases(
+                    cases_pb2.ListCasesRequest(page=cases_pb2.PageRequest(first=PAGE_SIZE, after=after)),
+                    metadata=self._connection.metadata(identity),
+                    timeout=self._connection.timeout,
+                )
+            except grpc.aio.AioRpcError as error:
+                raise GatewayUnavailableError(describe(SERVICE, error)) from error
+            candidates.extend(to_case(node) for node in page.nodes)
+            if not page.page_info.has_next_page or not page.page_info.end_cursor:
+                break
+            after = page.page_info.end_cursor
+        return find_related(target, candidates)
 
     @staticmethod
     def _translate(error: grpc.aio.AioRpcError) -> Exception:

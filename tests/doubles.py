@@ -7,8 +7,10 @@ from app.identity import IdentityContext
 from app.investigations.gateway import InvestigationConflictError, InvestigationNotFoundError
 from app.investigations.models import FailureCode, Investigation, InvestigationReport, InvestigationStatus
 from app.mcp_server.gateways import (
-    AnalysisView, CaseNotFoundError, CaseView, DomainReport, EvidenceItem, Gateways, ReportDetailView, ReportNotFoundError,
+    AnalysisView, CaseNotFoundError, CaseView, DomainReport, EvidenceItem, Gateways, RelatedCaseView, ReportDetailView,
+    ReportNotFoundError,
 )
+from app.mcp_server.related_cases import find_related
 
 OWNER = "5f0c2a8e-1b3d-4c6e-9f7a-0b1c2d3e4f50"
 OTHER = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
@@ -63,6 +65,10 @@ class InMemoryBackend:
         if case is None or owner != identity.subject_id:
             raise CaseNotFoundError(case_id)
         return case
+
+    async def find_related_cases(self, case_id: str, identity: IdentityContext) -> list[RelatedCaseView]:
+        target = await self.get_case(case_id, identity)
+        return find_related(target, (case for owner, case in self.cases.values() if owner == identity.subject_id))
 
     async def get_analysis(self, case_id: str, identity: IdentityContext) -> AnalysisView | None:
         await self.get_case(case_id, identity)

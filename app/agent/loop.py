@@ -11,8 +11,8 @@ from app.agent.report import SUBMIT_TOOL, SUBMIT_TOOL_NAME, ReportRejectedError,
 from app.investigations.models import FailureCode, InvestigationReport
 
 # Herramientas de solo lectura que el modelo puede usar. Guardar el informe no está entre ellas.
-READ_TOOLS = ("get_case", "get_analysis_evidence", "find_domain_reports", "get_report_details")
-_CASE_SCOPED = {"get_case", "get_analysis_evidence"}
+READ_TOOLS = ("get_case", "get_analysis_evidence", "find_domain_reports", "get_report_details", "find_related_cases")
+_CASE_SCOPED = {"get_case", "get_analysis_evidence", "find_related_cases"}
 
 
 class ToolSession(Protocol):

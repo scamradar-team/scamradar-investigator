@@ -14,6 +14,7 @@ from uuid import UUID
 import grpc
 
 from app.grpc_clients.generated import cases_pb2, cases_pb2_grpc
+from tests.grpc_fakes.case_history import list_cases_page
 from tests.grpc_fakes.jobs import retry_job, job_message, now
 
 ANALYSIS_TOKEN = "token-interno-analysis-de-prueba"
@@ -72,6 +73,8 @@ class FakeCases(cases_pb2_grpc.CasesServicer):
     def GetCase(self, request, context):
         self._own_case(request.case_id, context)
         return self.cases[request.case_id][1]
+
+    def ListCases(self, request, context): return list_cases_page(self.cases, _subject(context), request, context)
 
     def GetAnalysis(self, request, context):
         self._own_case(request.case_id, context)

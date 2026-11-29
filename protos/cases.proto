@@ -9,6 +9,10 @@ message CreateCaseRequest {
   string declared_seller = 3;
 }
 message CaseRequest { string case_id = 1; }
+message PageRequest { optional int32 first = 1; string after = 2; }
+message ListCasesRequest { PageRequest page = 1; }
+message PageInfo { string end_cursor = 1; bool has_next_page = 2; }
+message CaseConnection { repeated Case nodes = 1; PageInfo page_info = 2; }
 message Case {
   string id = 1;
   string offer_text = 2;
@@ -90,6 +94,7 @@ message InvestigationJob {
 service Cases {
   rpc CreateCase(CreateCaseRequest) returns (Case);
   rpc GetCase(CaseRequest) returns (Case);
+  rpc ListCases(ListCasesRequest) returns (CaseConnection);
   rpc GetAnalysis(CaseRequest) returns (AnalysisReply);
   rpc CreateInvestigationJob(CreateInvestigationJobRequest) returns (InvestigationJob);
   rpc GetInvestigationJob(InvestigationJobRequest) returns (InvestigationJob);

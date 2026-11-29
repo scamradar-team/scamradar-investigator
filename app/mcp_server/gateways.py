@@ -16,12 +16,13 @@ from app.mcp_server.views import (
     CaseView,
     DomainReport,
     EvidenceItem,
+    RelatedCaseView,
     ReportDetailView,
 )
 
 __all__ = [
     "ActivatedRuleView", "AnalysisGateway", "AnalysisView", "CaseGateway", "CaseNotFoundError", "CaseView",
-    "DomainReport", "EvidenceItem", "GatewayUnavailableError", "Gateways", "ReportDetailView", "ReportNotFoundError",
+    "DomainReport", "EvidenceItem", "GatewayUnavailableError", "Gateways", "RelatedCaseView", "ReportDetailView", "ReportNotFoundError",
     "ReportsGateway",
 ]
 
@@ -43,6 +44,13 @@ class CaseGateway(Protocol):
 
     async def get_case(self, case_id: str, identity: IdentityContext) -> CaseView:
         """Devuelve el caso si pertenece a `identity.subject_id`.
+
+        Raises: CaseNotFoundError, GatewayUnavailableError.
+        """
+        ...
+
+    async def find_related_cases(self, case_id: str, identity: IdentityContext) -> list[RelatedCaseView]:
+        """Otros casos del mismo usuario con igual dominio o vendedor declarado normalizado.
 
         Raises: CaseNotFoundError, GatewayUnavailableError.
         """
@@ -76,6 +84,9 @@ class UnconfiguredCaseGateway:
     """Se usa cuando no se configuró ANALYSIS_GRPC_TARGET."""
 
     async def get_case(self, case_id: str, identity: IdentityContext) -> CaseView:
+        raise GatewayUnavailableError("La consulta de casos a scamradar-analysis no está configurada (ANALYSIS_GRPC_TARGET).")
+
+    async def find_related_cases(self, case_id: str, identity: IdentityContext) -> list[RelatedCaseView]:
         raise GatewayUnavailableError("La consulta de casos a scamradar-analysis no está configurada (ANALYSIS_GRPC_TARGET).")
 
 
