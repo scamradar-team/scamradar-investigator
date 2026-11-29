@@ -33,6 +33,26 @@ class CaseRequest(_message.Message):
     CASE_ID_FIELD_NUMBER: _ClassVar[int]; case_id: str
     def __init__(self, case_id: _Optional[str] = ...) -> None: ...
 
+class PageRequest(_message.Message):
+    __slots__ = ("first", "after")
+    FIRST_FIELD_NUMBER: _ClassVar[int]; AFTER_FIELD_NUMBER: _ClassVar[int]; first: int; after: str
+    def __init__(self, first: _Optional[int] = ..., after: _Optional[str] = ...) -> None: ...
+
+class ListCasesRequest(_message.Message):
+    __slots__ = ("page",)
+    PAGE_FIELD_NUMBER: _ClassVar[int]; page: PageRequest
+    def __init__(self, page: _Optional[_Union[PageRequest, _Mapping]] = ...) -> None: ...
+
+class PageInfo(_message.Message):
+    __slots__ = ("end_cursor", "has_next_page")
+    END_CURSOR_FIELD_NUMBER: _ClassVar[int]; HAS_NEXT_PAGE_FIELD_NUMBER: _ClassVar[int]; end_cursor: str; has_next_page: bool
+    def __init__(self, end_cursor: _Optional[str] = ..., has_next_page: _Optional[bool] = ...) -> None: ...
+
+class CaseConnection(_message.Message):
+    __slots__ = ("nodes", "page_info")
+    NODES_FIELD_NUMBER: _ClassVar[int]; PAGE_INFO_FIELD_NUMBER: _ClassVar[int]; nodes: _containers.RepeatedCompositeFieldContainer[Case]; page_info: PageInfo
+    def __init__(self, nodes: _Optional[_Iterable[_Union[Case, _Mapping]]] = ..., page_info: _Optional[_Union[PageInfo, _Mapping]] = ...) -> None: ...
+
 class Case(_message.Message):
     __slots__ = ("id", "offer_text", "offer_url", "declared_seller", "domain", "status", "created_at", "updated_at")
     ID_FIELD_NUMBER: _ClassVar[int]; OFFER_TEXT_FIELD_NUMBER: _ClassVar[int]; OFFER_URL_FIELD_NUMBER: _ClassVar[int]; DECLARED_SELLER_FIELD_NUMBER: _ClassVar[int]

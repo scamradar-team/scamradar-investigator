@@ -17,7 +17,7 @@ Un solo proceso con módulos separados:
 | `app/investigations/` | Trabajos: persistencia a través de analysis y ejecución en segundo plano. |
 | `app/grpc_clients/` | Clientes gRPC hacia analysis (casos, análisis, trabajos) y reports (antecedentes). |
 | `app/agent/` | Cliente MCP, proveedor del modelo (Anthropic) y bucle del agente. |
-| `app/mcp_server/` | Servidor MCP en `/mcp/`: `get_case`, `get_analysis_evidence`, `find_domain_reports`, `get_report_details`, `save_investigation_report`. |
+| `app/mcp_server/` | Servidor MCP en `/mcp/`: `get_case`, `get_analysis_evidence`, `find_domain_reports`, `get_report_details`, `find_related_cases`, `save_investigation_report`. |
 
 El agente **no llama funciones directamente**: abre una sesión MCP por HTTP contra `MCP_SERVER_URL`,
 descubre herramientas e invoca las que necesita. Las herramientas consultan a los servicios de negocio
@@ -51,8 +51,6 @@ Seguridad:
 
 - TLS en los canales gRPC y autenticación en reports.
 - Reanudar trabajos que quedaron a medias tras un reinicio.
-- Herramienta `find_related_cases`: requiere una operación nueva en analysis; propuesta en
-  [docs/find-related-cases.md](docs/find-related-cases.md).
 - Manifiestos de Kubernetes de investigator y tracking para el despliegue común con kind.
 
 ## Uso local

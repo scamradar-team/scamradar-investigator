@@ -24,45 +24,53 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0b\x63\x61ses.proto\x12\x12scamradar.cases.v1\"f\n\x11\x43reateCaseRequest\x12\x12\n\noffer_text\x18\x01 \x01(\t\x12\x16\n\toffer_url\x18\x02 \x01(\tH\x00\x88\x01\x01\x12\x17\n\x0f\x64\x65\x63lared_seller\x18\x03 \x01(\tB\x0c\n\n_offer_url\"\x1e\n\x0b\x43\x61seRequest\x12\x0f\n\x07\x63\x61se_id\x18\x01 \x01(\t\"\xdd\x01\n\x04\x43\x61se\x12\n\n\x02id\x18\x01 \x01(\t\x12\x12\n\noffer_text\x18\x02 \x01(\t\x12\x16\n\toffer_url\x18\x03 \x01(\tH\x00\x88\x01\x01\x12\x17\n\x0f\x64\x65\x63lared_seller\x18\x04 \x01(\t\x12\x13\n\x06\x64omain\x18\x05 \x01(\tH\x01\x88\x01\x01\x12.\n\x06status\x18\x06 \x01(\x0e\x32\x1e.scamradar.cases.v1.CaseStatus\x12\x12\n\ncreated_at\x18\x07 \x01(\t\x12\x12\n\nupdated_at\x18\x08 \x01(\tB\x0c\n\n_offer_urlB\t\n\x07_domain\"M\n\x08\x45vidence\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07rule_id\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0f\n\x07\x65xcerpt\x18\x04 \x01(\t\"g\n\rActivatedRule\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07version\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0e\n\x06weight\x18\x04 \x01(\x05\x12\x14\n\x0c\x65vidence_ids\x18\x05 \x03(\t\"4\n\nThresholds\x12\x13\n\x0bmedium_from\x18\x01 \x01(\x05\x12\x11\n\thigh_from\x18\x02 \x01(\x05\"\x8b\x04\n\x08\x41nalysis\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07\x63\x61se_id\x18\x02 \x01(\t\x12\r\n\x05score\x18\x03 \x01(\x05\x12*\n\x04\x62\x61nd\x18\x04 \x01(\x0e\x32\x1c.scamradar.cases.v1.RiskBand\x12\x15\n\rrules_version\x18\x05 \x01(\t\x12\x32\n\nthresholds\x18\x06 \x01(\x0b\x32\x1e.scamradar.cases.v1.Thresholds\x12:\n\x0f\x61\x63tivated_rules\x18\x07 \x03(\x0b\x32!.scamradar.cases.v1.ActivatedRule\x12.\n\x08\x65vidence\x18\x08 \x03(\x0b\x32\x1c.scamradar.cases.v1.Evidence\x12\x14\n\x0c\x63ompleted_at\x18\t \x01(\t\x12>\n\x0fpending_reports\x18\n \x03(\x0b\x32%.scamradar.cases.v1.ReportHistoryItem\x12@\n\x11validated_reports\x18\x0b \x03(\x0b\x32%.scamradar.cases.v1.ReportHistoryItem\x12\x1c\n\x14pending_report_count\x18\x0c \x01(\x05\x12\x1e\n\x16validated_report_count\x18\r \x01(\x05\x12\x1a\n\x12total_report_count\x18\x0e \x01(\x05\"g\n\x11ReportHistoryItem\x12\x11\n\treport_id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x04 \x03(\t\"N\n\rAnalysisReply\x12\r\n\x05\x66ound\x18\x01 \x01(\x08\x12.\n\x08\x61nalysis\x18\x02 \x01(\x0b\x32\x1c.scamradar.cases.v1.Analysis\"g\n\x1d\x43reateInvestigationJobRequest\x12\x17\n\x0fidempotency_key\x18\x01 \x01(\t\x12\x1c\n\x14request_payload_json\x18\x02 \x01(\t\x12\x0f\n\x07\x63\x61se_id\x18\x03 \x01(\t\"?\n\x17InvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x14\n\x0c\x66\x61ilure_code\x18\x02 \x01(\t\"G\n\x1cRetryInvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x17\n\x0fidempotency_key\x18\x02 \x01(\t\"c\n\x1f\x43ompleteInvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x13\n\x0bresult_json\x18\x02 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x03 \x03(\t\"\xfa\x01\n\x10InvestigationJob\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\x1c\n\x14request_payload_json\x18\x03 \x01(\t\x12\x13\n\x0bresult_json\x18\x04 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x05 \x03(\t\x12\x0f\n\x07\x63\x61se_id\x18\x06 \x01(\t\x12\x15\n\rattempt_count\x18\x07 \x01(\x05\x12\x14\n\x0cmax_attempts\x18\x08 \x01(\x05\x12\x14\n\x0c\x66\x61ilure_code\x18\t \x01(\t\x12\x12\n\ncreated_at\x18\n \x01(\t\x12\x12\n\nupdated_at\x18\x0b \x01(\t*C\n\nCaseStatus\x12\x0b\n\x07PENDING\x10\x00\x12\r\n\tANALYZING\x10\x01\x12\r\n\tCOMPLETED\x10\x02\x12\n\n\x06\x46\x41ILED\x10\x03*)\n\x08RiskBand\x12\x07\n\x03LOW\x10\x00\x12\n\n\x06MEDIUM\x10\x01\x12\x08\n\x04HIGH\x10\x02\x32\x8b\x07\n\x05\x43\x61ses\x12M\n\nCreateCase\x12%.scamradar.cases.v1.CreateCaseRequest\x1a\x18.scamradar.cases.v1.Case\x12\x44\n\x07GetCase\x12\x1f.scamradar.cases.v1.CaseRequest\x1a\x18.scamradar.cases.v1.Case\x12Q\n\x0bGetAnalysis\x12\x1f.scamradar.cases.v1.CaseRequest\x1a!.scamradar.cases.v1.AnalysisReply\x12q\n\x16\x43reateInvestigationJob\x12\x31.scamradar.cases.v1.CreateInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12h\n\x13GetInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12o\n\x15RetryInvestigationJob\x12\x30.scamradar.cases.v1.RetryInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12j\n\x15StartInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12u\n\x18\x43ompleteInvestigationJob\x12\x33.scamradar.cases.v1.CompleteInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12i\n\x14\x46\x61ilInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJobb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0b\x63\x61ses.proto\x12\x12scamradar.cases.v1\"f\n\x11\x43reateCaseRequest\x12\x12\n\noffer_text\x18\x01 \x01(\t\x12\x16\n\toffer_url\x18\x02 \x01(\tH\x00\x88\x01\x01\x12\x17\n\x0f\x64\x65\x63lared_seller\x18\x03 \x01(\tB\x0c\n\n_offer_url\"\x1e\n\x0b\x43\x61seRequest\x12\x0f\n\x07\x63\x61se_id\x18\x01 \x01(\t\":\n\x0bPageRequest\x12\x12\n\x05\x66irst\x18\x01 \x01(\x05H\x00\x88\x01\x01\x12\r\n\x05\x61\x66ter\x18\x02 \x01(\tB\x08\n\x06_first\"A\n\x10ListCasesRequest\x12-\n\x04page\x18\x01 \x01(\x0b\x32\x1f.scamradar.cases.v1.PageRequest\"5\n\x08PageInfo\x12\x12\n\nend_cursor\x18\x01 \x01(\t\x12\x15\n\rhas_next_page\x18\x02 \x01(\x08\"j\n\x0e\x43\x61seConnection\x12\'\n\x05nodes\x18\x01 \x03(\x0b\x32\x18.scamradar.cases.v1.Case\x12/\n\tpage_info\x18\x02 \x01(\x0b\x32\x1c.scamradar.cases.v1.PageInfo\"\xdd\x01\n\x04\x43\x61se\x12\n\n\x02id\x18\x01 \x01(\t\x12\x12\n\noffer_text\x18\x02 \x01(\t\x12\x16\n\toffer_url\x18\x03 \x01(\tH\x00\x88\x01\x01\x12\x17\n\x0f\x64\x65\x63lared_seller\x18\x04 \x01(\t\x12\x13\n\x06\x64omain\x18\x05 \x01(\tH\x01\x88\x01\x01\x12.\n\x06status\x18\x06 \x01(\x0e\x32\x1e.scamradar.cases.v1.CaseStatus\x12\x12\n\ncreated_at\x18\x07 \x01(\t\x12\x12\n\nupdated_at\x18\x08 \x01(\tB\x0c\n\n_offer_urlB\t\n\x07_domain\"M\n\x08\x45vidence\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07rule_id\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0f\n\x07\x65xcerpt\x18\x04 \x01(\t\"g\n\rActivatedRule\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07version\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0e\n\x06weight\x18\x04 \x01(\x05\x12\x14\n\x0c\x65vidence_ids\x18\x05 \x03(\t\"4\n\nThresholds\x12\x13\n\x0bmedium_from\x18\x01 \x01(\x05\x12\x11\n\thigh_from\x18\x02 \x01(\x05\"\x8b\x04\n\x08\x41nalysis\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0f\n\x07\x63\x61se_id\x18\x02 \x01(\t\x12\r\n\x05score\x18\x03 \x01(\x05\x12*\n\x04\x62\x61nd\x18\x04 \x01(\x0e\x32\x1c.scamradar.cases.v1.RiskBand\x12\x15\n\rrules_version\x18\x05 \x01(\t\x12\x32\n\nthresholds\x18\x06 \x01(\x0b\x32\x1e.scamradar.cases.v1.Thresholds\x12:\n\x0f\x61\x63tivated_rules\x18\x07 \x03(\x0b\x32!.scamradar.cases.v1.ActivatedRule\x12.\n\x08\x65vidence\x18\x08 \x03(\x0b\x32\x1c.scamradar.cases.v1.Evidence\x12\x14\n\x0c\x63ompleted_at\x18\t \x01(\t\x12>\n\x0fpending_reports\x18\n \x03(\x0b\x32%.scamradar.cases.v1.ReportHistoryItem\x12@\n\x11validated_reports\x18\x0b \x03(\x0b\x32%.scamradar.cases.v1.ReportHistoryItem\x12\x1c\n\x14pending_report_count\x18\x0c \x01(\x05\x12\x1e\n\x16validated_report_count\x18\r \x01(\x05\x12\x1a\n\x12total_report_count\x18\x0e \x01(\x05\"g\n\x11ReportHistoryItem\x12\x11\n\treport_id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x04 \x03(\t\"N\n\rAnalysisReply\x12\r\n\x05\x66ound\x18\x01 \x01(\x08\x12.\n\x08\x61nalysis\x18\x02 \x01(\x0b\x32\x1c.scamradar.cases.v1.Analysis\"g\n\x1d\x43reateInvestigationJobRequest\x12\x17\n\x0fidempotency_key\x18\x01 \x01(\t\x12\x1c\n\x14request_payload_json\x18\x02 \x01(\t\x12\x0f\n\x07\x63\x61se_id\x18\x03 \x01(\t\"?\n\x17InvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x14\n\x0c\x66\x61ilure_code\x18\x02 \x01(\t\"G\n\x1cRetryInvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x17\n\x0fidempotency_key\x18\x02 \x01(\t\"c\n\x1f\x43ompleteInvestigationJobRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x13\n\x0bresult_json\x18\x02 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x03 \x03(\t\"\xfa\x01\n\x10InvestigationJob\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\x1c\n\x14request_payload_json\x18\x03 \x01(\t\x12\x13\n\x0bresult_json\x18\x04 \x01(\t\x12\x1b\n\x13\x65vidence_references\x18\x05 \x03(\t\x12\x0f\n\x07\x63\x61se_id\x18\x06 \x01(\t\x12\x15\n\rattempt_count\x18\x07 \x01(\x05\x12\x14\n\x0cmax_attempts\x18\x08 \x01(\x05\x12\x14\n\x0c\x66\x61ilure_code\x18\t \x01(\t\x12\x12\n\ncreated_at\x18\n \x01(\t\x12\x12\n\nupdated_at\x18\x0b \x01(\t*C\n\nCaseStatus\x12\x0b\n\x07PENDING\x10\x00\x12\r\n\tANALYZING\x10\x01\x12\r\n\tCOMPLETED\x10\x02\x12\n\n\x06\x46\x41ILED\x10\x03*)\n\x08RiskBand\x12\x07\n\x03LOW\x10\x00\x12\n\n\x06MEDIUM\x10\x01\x12\x08\n\x04HIGH\x10\x02\x32\xe2\x07\n\x05\x43\x61ses\x12M\n\nCreateCase\x12%.scamradar.cases.v1.CreateCaseRequest\x1a\x18.scamradar.cases.v1.Case\x12\x44\n\x07GetCase\x12\x1f.scamradar.cases.v1.CaseRequest\x1a\x18.scamradar.cases.v1.Case\x12U\n\tListCases\x12$.scamradar.cases.v1.ListCasesRequest\x1a\".scamradar.cases.v1.CaseConnection\x12Q\n\x0bGetAnalysis\x12\x1f.scamradar.cases.v1.CaseRequest\x1a!.scamradar.cases.v1.AnalysisReply\x12q\n\x16\x43reateInvestigationJob\x12\x31.scamradar.cases.v1.CreateInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12h\n\x13GetInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12o\n\x15RetryInvestigationJob\x12\x30.scamradar.cases.v1.RetryInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12j\n\x15StartInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12u\n\x18\x43ompleteInvestigationJob\x12\x33.scamradar.cases.v1.CompleteInvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJob\x12i\n\x14\x46\x61ilInvestigationJob\x12+.scamradar.cases.v1.InvestigationJobRequest\x1a$.scamradar.cases.v1.InvestigationJobb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'cases_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_CASESTATUS']._serialized_start=1941
-  _globals['_CASESTATUS']._serialized_end=2008
-  _globals['_RISKBAND']._serialized_start=2010
-  _globals['_RISKBAND']._serialized_end=2051
+  _globals['_CASESTATUS']._serialized_start=2231
+  _globals['_CASESTATUS']._serialized_end=2298
+  _globals['_RISKBAND']._serialized_start=2300
+  _globals['_RISKBAND']._serialized_end=2341
   _globals['_CREATECASEREQUEST']._serialized_start=35
   _globals['_CREATECASEREQUEST']._serialized_end=137
   _globals['_CASEREQUEST']._serialized_start=139
   _globals['_CASEREQUEST']._serialized_end=169
-  _globals['_CASE']._serialized_start=172
-  _globals['_CASE']._serialized_end=393
-  _globals['_EVIDENCE']._serialized_start=395
-  _globals['_EVIDENCE']._serialized_end=472
-  _globals['_ACTIVATEDRULE']._serialized_start=474
-  _globals['_ACTIVATEDRULE']._serialized_end=577
-  _globals['_THRESHOLDS']._serialized_start=579
-  _globals['_THRESHOLDS']._serialized_end=631
-  _globals['_ANALYSIS']._serialized_start=634
-  _globals['_ANALYSIS']._serialized_end=1157
-  _globals['_REPORTHISTORYITEM']._serialized_start=1159
-  _globals['_REPORTHISTORYITEM']._serialized_end=1262
-  _globals['_ANALYSISREPLY']._serialized_start=1264
-  _globals['_ANALYSISREPLY']._serialized_end=1342
-  _globals['_CREATEINVESTIGATIONJOBREQUEST']._serialized_start=1344
-  _globals['_CREATEINVESTIGATIONJOBREQUEST']._serialized_end=1447
-  _globals['_INVESTIGATIONJOBREQUEST']._serialized_start=1449
-  _globals['_INVESTIGATIONJOBREQUEST']._serialized_end=1512
-  _globals['_RETRYINVESTIGATIONJOBREQUEST']._serialized_start=1514
-  _globals['_RETRYINVESTIGATIONJOBREQUEST']._serialized_end=1585
-  _globals['_COMPLETEINVESTIGATIONJOBREQUEST']._serialized_start=1587
-  _globals['_COMPLETEINVESTIGATIONJOBREQUEST']._serialized_end=1686
-  _globals['_INVESTIGATIONJOB']._serialized_start=1689
-  _globals['_INVESTIGATIONJOB']._serialized_end=1939
-  _globals['_CASES']._serialized_start=2054
-  _globals['_CASES']._serialized_end=2961
+  _globals['_PAGEREQUEST']._serialized_start=171
+  _globals['_PAGEREQUEST']._serialized_end=229
+  _globals['_LISTCASESREQUEST']._serialized_start=231
+  _globals['_LISTCASESREQUEST']._serialized_end=296
+  _globals['_PAGEINFO']._serialized_start=298
+  _globals['_PAGEINFO']._serialized_end=351
+  _globals['_CASECONNECTION']._serialized_start=353
+  _globals['_CASECONNECTION']._serialized_end=459
+  _globals['_CASE']._serialized_start=462
+  _globals['_CASE']._serialized_end=683
+  _globals['_EVIDENCE']._serialized_start=685
+  _globals['_EVIDENCE']._serialized_end=762
+  _globals['_ACTIVATEDRULE']._serialized_start=764
+  _globals['_ACTIVATEDRULE']._serialized_end=867
+  _globals['_THRESHOLDS']._serialized_start=869
+  _globals['_THRESHOLDS']._serialized_end=921
+  _globals['_ANALYSIS']._serialized_start=924
+  _globals['_ANALYSIS']._serialized_end=1447
+  _globals['_REPORTHISTORYITEM']._serialized_start=1449
+  _globals['_REPORTHISTORYITEM']._serialized_end=1552
+  _globals['_ANALYSISREPLY']._serialized_start=1554
+  _globals['_ANALYSISREPLY']._serialized_end=1632
+  _globals['_CREATEINVESTIGATIONJOBREQUEST']._serialized_start=1634
+  _globals['_CREATEINVESTIGATIONJOBREQUEST']._serialized_end=1737
+  _globals['_INVESTIGATIONJOBREQUEST']._serialized_start=1739
+  _globals['_INVESTIGATIONJOBREQUEST']._serialized_end=1802
+  _globals['_RETRYINVESTIGATIONJOBREQUEST']._serialized_start=1804
+  _globals['_RETRYINVESTIGATIONJOBREQUEST']._serialized_end=1875
+  _globals['_COMPLETEINVESTIGATIONJOBREQUEST']._serialized_start=1877
+  _globals['_COMPLETEINVESTIGATIONJOBREQUEST']._serialized_end=1976
+  _globals['_INVESTIGATIONJOB']._serialized_start=1979
+  _globals['_INVESTIGATIONJOB']._serialized_end=2229
+  _globals['_CASES']._serialized_start=2344
+  _globals['_CASES']._serialized_end=3338
 # @@protoc_insertion_point(module_scope)

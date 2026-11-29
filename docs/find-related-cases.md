@@ -1,49 +1,29 @@
-# Propuesta de contrato: `find_related_cases`
+# `find_related_cases`
 
-Estado: **pendiente de aprobación** por el responsable de scamradar-analysis. No hay implementación
-ni simulación en el investigador hasta que analysis exponga la operación.
+Herramienta MCP que busca **otros casos del mismo usuario** con el mismo dominio o el mismo vendedor
+declarado que el caso investigado. Ayuda al agente a notar patrones (por ejemplo, varias ofertas del
+mismo sitio) sin exponer datos de otras personas.
 
-## Motivo
+## Cómo funciona
 
-La herramienta MCP `find_related_cases` debe encontrar coincidencias normalizadas con otros casos,
-solo con permisos y datos mínimos. Hoy el servicio `scamradar.cases.v1.Cases` no tiene ninguna
-operación de búsqueda: solo `GetCase`, `GetAnalysis` y las de trabajos. El investigador no consulta
-tablas ajenas ni puede inventar esa información, así que la herramienta no se registra todavía.
+1. El agente la llama; el `case_id` lo fija la investigación, igual que en `get_case`.
+2. `AnalysisCasesClient.find_related_cases` lee el caso con `Cases.GetCase` (un caso ajeno o inexistente
+   responde lo mismo: "no existe o no está autorizado").
+3. Recorre `Cases.ListCases` con la identidad del usuario: analysis solo devuelve sus casos, del más
+   reciente al más antiguo. Se revisan hasta 5 páginas de 100 (500 casos recientes).
+4. `related_cases.find_related` compara dominio (minúsculas, sin punto final) y vendedor declarado
+   (minúsculas, espacios colapsados), excluye el propio caso y entrega hasta 10 resultados.
 
-## Operación propuesta en analysis
+## Qué devuelve
 
-```proto
-message RelatedCasesRequest {
-  string case_id = 1;      // caso de la investigación, propiedad del usuario de x-scamradar-identity
-  int32 limit = 2;         // 1 a 20; por defecto 10
-}
+`{ case_id, related: [{ case_id, created_at, matches: ["DOMAIN" | "DECLARED_SELLER"] }] }`
 
-message RelatedCase {
-  string case_id = 1;
-  string created_at = 2;   // ISO 8601 UTC
-  repeated string matches = 3;  // DOMAIN | DECLARED_SELLER
-  bool analyzed = 4;
-  int32 score = 5;         // solo si analyzed
-}
+Sin texto de la oferta, enlace ni vendedor: solo lo necesario para mencionar la coincidencia. Los
+`case_id` relacionados se pueden citar como evidencia en el informe. Un vendedor declarado igual no
+prueba identidad ni culpabilidad, y no tener coincidencias no prueba nada.
 
-message RelatedCasesReply { repeated RelatedCase cases = 1; }
+## Dependencia
 
-rpc FindRelatedCases(RelatedCasesRequest) returns (RelatedCasesReply);
-```
-
-Reglas sugeridas:
-
-- Solo devuelve casos del **mismo usuario** (`subjectId` de la identidad); nunca casos ajenos, ni
-  siquiera su existencia o cantidad.
-- Coincidencia por dominio normalizado del enlace y por vendedor declarado normalizado (minúsculas,
-  espacios colapsados). Un vendedor declarado no prueba identidad: es solo una coincidencia de texto.
-- Excluye el propio `case_id`. Sin texto de la oferta ni URL en la respuesta: el agente puede pedir
-  el detalle de un caso propio con `get_case` si lo necesita.
-- `NOT_FOUND` si el caso no existe o es ajeno (mismo criterio que `GetCase`).
-
-## Lado del investigador (cuando exista)
-
-- Cliente en `app/grpc_clients/analysis_cases.py` y puerto `CaseGateway.find_related_cases`.
-- Herramienta `find_related_cases()` acotada al caso de la investigación (el agente fija `case_id`,
-  como en `get_case`) y agregada a `READ_TOOLS`.
-- Pruebas: sin coincidencias, coincidencia por dominio y por vendedor, caso ajeno y servicio caído.
+Usa `ListCases`, agregado en scamradar-analysis (PR #10, historial privado de casos). El contrato se
+copió a `protos/cases.proto` y los stubs se regeneraron con `python -m scripts.generate_protos`.
+Casos de otros usuarios nunca forman parte de la comparación.

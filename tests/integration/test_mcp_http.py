@@ -52,7 +52,8 @@ async def test_dependencies_endpoint_reports_discovered_tools(live_server: LiveS
     body = response.json()
     assert response.status_code == 200
     assert sorted(body["mcp_tools"]) == [
-        "find_domain_reports", "get_analysis_evidence", "get_case", "get_report_details", "save_investigation_report",
+        "find_domain_reports", "find_related_cases", "get_analysis_evidence", "get_case", "get_report_details",
+        "save_investigation_report",
     ]
     assert body["status"] == "ok"
 

@@ -6,6 +6,7 @@ from starlette.applications import Starlette
 
 from app.mcp_server.gateways import Gateways
 from app.mcp_server.tools.find_domain_reports import register_find_domain_reports
+from app.mcp_server.tools.find_related_cases import register_find_related_cases
 from app.mcp_server.tools.get_analysis_evidence import register_get_analysis_evidence
 from app.mcp_server.tools.get_case import register_get_case
 from app.mcp_server.tools.get_report_details import register_get_report_details
@@ -28,6 +29,7 @@ def build_mcp_server(gateways: Gateways) -> MCPServer:
     register_get_analysis_evidence(server, gateways.analysis)
     register_find_domain_reports(server, gateways.reports)
     register_get_report_details(server, gateways.reports)
+    register_find_related_cases(server, gateways.cases)
     register_save_investigation_report(server, gateways.investigations)
     return server
 
