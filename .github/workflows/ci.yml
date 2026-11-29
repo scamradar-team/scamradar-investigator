@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Obtener repositorio
+        uses: actions/checkout@v4
+      - name: Preparar Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+      - name: Pruebas unitarias e integración MCP con cobertura mínima del 60 %
+        env:
+          ANTHROPIC_API_KEY: ""
+        run: python -m pytest --cov --cov-report=term-missing
+      - name: Construir imagen de producción
+        run: docker build -t scamradar-investigator:ci .
+      - name: Comprobar arranque del contenedor
+        run: |
+          MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          BFF_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$MCP_TOKEN"
+          echo "::add-mask::$BFF_TOKEN"
+          docker run -d --name investigator-ci -p 127.0.0.1:8000:8000 \
+            -e MCP_INTERNAL_TOKEN="$MCP_TOKEN" -e BFF_INTERNAL_TOKEN="$BFF_TOKEN" \
+            scamradar-investigator:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          echo "El servicio no respondió en /health"
+          docker logs investigator-ci
+          exit 1
+      - name: Retirar contenedor
+        if: always()
+        run: docker rm -f investigator-ci || true
