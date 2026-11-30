@@ -27,6 +27,8 @@ jobs:
       - name: Pruebas unitarias e integración MCP con cobertura mínima del 60 %
         env:
           ANTHROPIC_API_KEY: ""
+          GEMINI_API_KEY: ""
+          LLM_PROVIDER: gemini
         run: python -m pytest --cov --cov-report=term-missing
       - name: Construir imagen de producción
         run: docker build -t scamradar-investigator:ci .

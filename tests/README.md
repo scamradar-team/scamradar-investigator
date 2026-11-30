@@ -19,6 +19,11 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 | `unit/test_related_cases.py` | `find_related_cases`: normalización, orden y límite; paginación de `ListCases` solo con casos propios; caso ajeno, servicio caído y herramienta por HTTP. |
 | `unit/test_report_details.py` | `get_report_details`: proyección mínima, texto recortado, estados, dominio ajeno o id inválido, servicio caído y esquema marcado como no confiable. |
 | `unit/test_prompt_injection.py` | Instrucciones maliciosas en oferta y reporte: un modelo que las obedece no puede guardar, validar, abrir URLs, cambiar el caso ni citar ids inventados. |
+| `unit/test_provider_check.py` | Entrada manual de salud: solo clave/modelo, configuración inválida y fallos saneados; proveedor simulado, sin API externa. |
+| `unit/test_demo_investigation.py` | Plazos, cierre, errores de configuración y recorrido REST/MCP local con proveedor/backend simulados; resumen sin texto generado. |
+| `unit/test_gemini_provider.py`, `unit/test_provider_factory.py` | SDK Gemini simulado: selección exclusiva, metadatos, límites, fallos saneados y cierre de conexiones. |
+| `unit/test_gemini_messages.py` | Tipos reales del SDK: firmas, llamadas, resultados correlacionados y contenido vacío/huérfano. |
+| `integration/test_gemini_wire.py` | Serialización HTTP del SDK real con transporte simulado; claves sintéticas, sin API externa. |
 | `unit/test_provider.py` | Proveedor Anthropic con cliente simulado: estados, conversión de bloques y errores sin filtrar la clave. |
 | `unit/test_config_and_auth.py`, `unit/test_health.py` | Configuración, token interno de MCP y salud. |
 | `integration/test_mcp_http.py` | Descubrimiento e invocación por **Streamable HTTP real**, autorización por usuario y 401 sin token. |
@@ -27,3 +32,6 @@ Pruebas con `pytest` (plugin de `anyio` para código asíncrono). Ejecutar: `pyt
 
 Los dobles y servidores de prueba no reemplazan una prueba contra analysis, reports y el proveedor reales. Para el proveedor
 existen las comprobaciones manuales de `scripts/`.
+
+Resultados y reproducción Docker, con separación de proveedor simulado y prueba
+externa: [quality-verification.md](quality-verification.md).

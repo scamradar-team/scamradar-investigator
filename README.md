@@ -16,7 +16,7 @@ Un solo proceso con módulos separados:
 | `app/rest/` | Entrada REST: salud y `POST /v1/investigations` (+ `/retry`). |
 | `app/investigations/` | Trabajos: persistencia a través de analysis y ejecución en segundo plano. |
 | `app/grpc_clients/` | Clientes gRPC hacia analysis (casos, análisis, trabajos) y reports (antecedentes). |
-| `app/agent/` | Cliente MCP, proveedor del modelo (Anthropic) y bucle del agente. |
+| `app/agent/` | Cliente MCP, proveedor del modelo (Gemini por defecto, Anthropic opcional) y bucle del agente. |
 | `app/mcp_server/` | Servidor MCP en `/mcp/`: `get_case`, `get_analysis_evidence`, `find_domain_reports`, `get_report_details`, `find_related_cases`, `save_investigation_report`. |
 
 El agente **no llama funciones directamente**: abre una sesión MCP por HTTP contra `MCP_SERVER_URL`,
@@ -45,7 +45,7 @@ Seguridad:
   no puede elegirla. Las herramientas solo devuelven datos de ese usuario.
 - El modelo solo dispone de herramientas de lectura; no valida reportes, no cambia puntuaciones ni abre URLs.
 - Ofertas y reportes son datos no confiables, nunca instrucciones.
-- Sin `ANTHROPIC_API_KEY` el servicio arranca y lo informa; el análisis por reglas no depende de él.
+- Sin la clave del proveedor seleccionado el servicio arranca y lo informa; el análisis por reglas no depende de él.
 
 ## Pendiente
 
@@ -72,7 +72,7 @@ MCP real y reporta el estado del proveedor (`ready`, `not_configured`, `invalid_
 
 ```bash
 python -m pytest --cov               # unitarias + integración HTTP con uvicorn real; mínimo 60 %
-python -m scripts.check_provider     # verifica clave y modelo del proveedor real (no genera texto)
+python -m scripts.check_provider     # verifica clave y modelo seleccionados (no genera texto)
 python -m scripts.demo_investigation # investigación completa con el proveedor real y datos de ejemplo
 ```
 
@@ -82,10 +82,45 @@ con UUID, idempotencia y estados). Demuestran el recorrido REST → agente → M
 informe guardado; no reemplazan una prueba contra los servicios reales del equipo. `demo_investigation` es la comprobación separada con el proveedor
 real: consume tokens y sigue usando datos de ejemplo.
 
+## Verificación reproducible con Docker
+
+```sh
+docker build -f Dockerfile.test -t scamradar-investigator:verification .
+docker run --rm --network none -e GEMINI_API_KEY= -e ANTHROPIC_API_KEY= scamradar-investigator:verification
+```
+
+`Dockerfile.test` incluye las dependencias de desarrollo, scripts y pruebas; su
+`.dockerignore` específico excluye claves y archivos `.env`. Ejecuta pytest con
+cobertura mínima del 60 % como usuario sin privilegios, sin montar datos del host.
+La red deshabilitada permite los servidores locales de prueba y evita llamadas
+externas. La medición incluye toda la lógica de `app`, incluida la entrada ASGI;
+solo se excluyen los enlaces protobuf generados.
+
+Para la comprobación separada del proveedor real, preparar fuera del repositorio
+un archivo `0600` con `LLM_PROVIDER=gemini`, `GEMINI_API_KEY` y
+`GEMINI_MODEL=gemini-3.5-flash-lite`. Asignar su ruta a
+`PROVIDER_ENV_FILE` y ejecutar:
+
+```sh
+docker run --rm --env-file "$PROVIDER_ENV_FILE" scamradar-investigator:verification \
+  python -m scripts.check_provider
+docker run --rm --env-file "$PROVIDER_ENV_FILE" scamradar-investigator:verification \
+  python -m scripts.demo_investigation
+```
+
+La clave la configura el operador y no debe compartirse en chats, registros ni Git.
+La primera comprueba acceso al modelo sin generar texto. La segunda consume
+tokens con datos sintéticos, tokens internos efímeros y backend simulado; usa MCP
+real por HTTP local. El resumen no imprime la clave ni el texto del modelo.
+No es evidencia de servicios de negocio reales. Los límites y resultados están en
+[tests/quality-verification.md](tests/quality-verification.md).
+
 ## Variables de entorno
 
 Ver `.env.example`. Principales: `MCP_INTERNAL_TOKEN` y `BFF_INTERNAL_TOKEN` (obligatorias), `ANALYSIS_GRPC_TARGET` + `ANALYSIS_INTERNAL_TOKEN`, `REPORTS_GRPC_TARGET`, `MCP_SERVER_URL`,
-`MCP_ALLOWED_HOSTS`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANALYSIS_GRPC_TARGET`.
+`MCP_ALLOWED_HOSTS`, `LLM_PROVIDER`, `GEMINI_API_KEY` y `GEMINI_MODEL`.
+`LLM_PROVIDER=anthropic` permite usar explícitamente `ANTHROPIC_API_KEY` y
+`ANTHROPIC_MODEL`; no hay respaldo automático entre proveedores.
 
 ## Licencia
 

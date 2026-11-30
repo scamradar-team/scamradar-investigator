@@ -60,7 +60,8 @@ class LlmProvider(Protocol):
         """Genera el siguiente paso del agente.
 
         Args:
-            messages: historial en el formato de la API de mensajes de Anthropic.
+            messages: historial interno de texto, llamadas y resultados; cada adaptador
+                conserva los metadatos de su proveedor al convertirlos.
             tools: definiciones `{name, description, input_schema}`.
         Raises:
             ProviderNotConfiguredError, ProviderUnavailableError.
