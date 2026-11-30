@@ -12,7 +12,7 @@ addopts = "-q"
 [tool.coverage.run]
 source = ["app"]
 # El código generado desde protos/ se excluye: no es lógica propia (ver protos/README.md).
-omit = ["app/asgi.py", "app/grpc_clients/generated/*"]
+omit = ["app/grpc_clients/generated/*"]
 
 [tool.coverage.report]
 fail_under = 60

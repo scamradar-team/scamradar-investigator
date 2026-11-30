@@ -10,8 +10,8 @@ Pasos:
 2. **Pruebas**: ejecuta `python -m pytest --cov`. Incluye pruebas unitarias e integración
    con uvicorn, cliente MCP real sobre Streamable HTTP y servidores gRPC de prueba
    (`tests/grpc_fakes/`). El proveedor del modelo es simulado (`tests/fake_provider.py`).
-   El umbral global del 60 % se define en `pyproject.toml` (`fail_under`); el código
-   generado desde `protos/` queda fuera de la medición.
+   El umbral global del 60 % se define en `pyproject.toml` (`fail_under`); solo el código
+   generado desde `protos/` queda fuera de la medición; la entrada ASGI se incluye.
 3. **Imagen de producción**: construye `Dockerfile`.
 4. **Arranque**: inicia el contenedor con tokens internos temporales (enmascarados en el
    registro) y espera respuesta 200 en `/health`. Si falla, muestra los registros.
@@ -28,3 +28,6 @@ python -m pip install -r requirements-dev.txt
 python -m pytest --cov --cov-report=term-missing
 docker build -t scamradar-investigator:ci .
 ```
+
+También se puede ejecutar la suite sin instalar dependencias en el host con
+`Dockerfile.test`; comandos y evidencia en `tests/quality-verification.md`.

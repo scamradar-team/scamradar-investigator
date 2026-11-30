@@ -1,5 +1,6 @@
 # Dependencias de ejecución (versiones fijadas para builds reproducibles)
 anthropic==2.6.0
+google-genai==3.6.1
 fastapi==0.162.2
 grpcio==1.85.3
 httpx2==2.16.0

@@ -11,7 +11,7 @@ from fastapi import FastAPI
 
 from app.agent.loop import AgentLimits
 from app.agent.mcp_client import McpToolClient
-from app.agent.provider import AnthropicProvider
+from app.agent.provider_factory import build_provider
 from app.agent.provider_types import LlmProvider
 from app.config import Settings, get_settings
 from app.identity import IdentityContext
@@ -53,11 +53,7 @@ def create_app(
     gateways = services.gateways
     mcp_server = build_mcp_server(gateways)
     mcp_app = build_mcp_app(mcp_server, settings.mcp_allowed_hosts)
-    provider = provider or AnthropicProvider(
-        settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None,
-        settings.anthropic_model,
-        settings.provider_timeout_seconds,
-    )
+    provider = provider or build_provider(settings)
     runner = _build_runner(settings, gateways, provider)
 
     @asynccontextmanager
@@ -66,6 +62,9 @@ def create_app(
             yield
             await runner.wait_idle()
         await services.close()
+        close_provider = getattr(provider, "aclose", None)
+        if close_provider:
+            await close_provider()
 
     app = FastAPI(title="ScamRadar Investigator", version="0.2.0", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings

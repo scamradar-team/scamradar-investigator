@@ -38,3 +38,27 @@ Agente investigador. No es un chatbot: recibe un caso, consulta herramientas MCP
     si otra herramienta falla, el error se informa al modelo y la investigación continúa.
   - Sin informe válido tras `max_steps` → `AgentFailure`.
 - `AgentLimits(max_steps, max_result_chars, max_output_tokens)`, `ToolSession` (Protocol).
+
+## Proveedor Gemini y selección
+
+- `provider_factory.py`: `build_provider(settings)` devuelve el proveedor indicado
+  por `LLM_PROVIDER`: Gemini por defecto, Anthropic solo si se selecciona. No hay
+  cambios automáticos de proveedor ni uso de una clave alternativa ante un fallo.
+- `gemini_provider.py`: `GeminiProvider(api_key, model, timeout_seconds)` usa el SDK
+  oficial `google-genai`. `check()` consulta metadatos sin generar; `complete(system,
+  messages, tools, max_tokens)` convierte el historial y devuelve `ModelTurn`.
+  Define herramientas de función sin búsqueda web, lectura de URL ni ejecución
+  automática del SDK. El agente conserva la ejecución MCP autorizada. Configura un
+  intento por petición, timeout y límite de salida. `aclose()` retira conexiones.
+- `gemini_messages.py`: `to_contents(messages)` devuelve `Content` del SDK y enlaza
+  los resultados con la llamada correspondiente. `to_turn(response)` convierte
+  las partes devueltas a texto y `ToolCall`, conservando firmas y partes originales
+  para el siguiente paso. Los pensamientos no se exponen como texto del informe;
+  respuestas vacías/resultados huérfanos producen `ProviderUnavailableError` saneado.
+
+El modelo inicial es `gemini-3.5-flash-lite`, configurable mediante `GEMINI_MODEL`;
+la clave se suministra en `GEMINI_API_KEY`. El nivel gratuito depende de la cuota
+activa de la cuenta: la aplicación no promete disponibilidad ilimitada. Errores
+SDK o cuota agotada mantienen el estado fallido, sin inventar informes ni reintentar
+con otra cuenta. Referencias: SDK oficial https://googleapis.github.io/python-genai/
+y capacidades https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite.

@@ -1,6 +1,7 @@
 """Configuración del investigador, leída desde variables de entorno (ver .env.example)."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +17,9 @@ class Settings(BaseSettings):
 
     # Proveedor del modelo. La clave es opcional: sin ella el servicio arranca, pero informa
     # que el proveedor no está configurado y el análisis por reglas sigue disponible.
+    llm_provider: Literal["gemini", "anthropic"] = "gemini"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1, max_length=128)
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-sonnet-5-5"
     provider_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
@@ -42,7 +46,8 @@ class Settings(BaseSettings):
     agent_max_output_tokens: int = Field(default=2000, ge=256, le=8000)
     max_concurrent_investigations: int = Field(default=2, ge=1, le=10)
 
-    @field_validator("analysis_grpc_target", "analysis_internal_token", "reports_grpc_target", "anthropic_api_key", mode="before")
+    @field_validator("analysis_grpc_target", "analysis_internal_token", "reports_grpc_target",
+                     "anthropic_api_key", "gemini_api_key", mode="before")
     @classmethod
     def _empty_as_none(cls, value: object) -> object:
         """Una variable vacía en .env equivale a no configurarla."""

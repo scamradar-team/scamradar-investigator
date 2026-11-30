@@ -46,6 +46,7 @@ def make_settings(port: int = 8000, **overrides: object) -> Settings:
         "bff_internal_token": BFF_TOKEN,
         "mcp_server_url": f"http://127.0.0.1:{port}/mcp/",
         "anthropic_api_key": None,
+        "gemini_api_key": None,
         **overrides,
     }
     return Settings(_env_file=None, **values)  # type: ignore[arg-type]
