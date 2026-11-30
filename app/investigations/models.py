@@ -1,6 +1,7 @@
 """Modelos de investigaciones, alineados con scamradar-bff/contracts/schema/investigations.graphql."""
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -32,7 +33,9 @@ class FailureCode(StrEnum):
 class EvidenceReference(ApiModel):
     """Evidencia citada por el informe; `evidence_id` debe existir en los datos consultados."""
 
-    source: str = Field(min_length=1, max_length=64)
+    source: Literal["analysis", "reports"] = Field(
+        description="Servicio de origen: analysis para el caso, reglas y evidencias; reports para reportes de antecedentes."
+    )
     evidence_id: str = Field(min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=500)
 

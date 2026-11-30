@@ -48,3 +48,11 @@ de la Gemini API, usando un archivo de entorno privado fuera del repositorio.
 Los datos de negocio fueron sintéticos (`InMemoryBackend`); esta ejecución prueba
 el proveedor, el bucle del agente y MCP reales, no los servicios analysis ni reports.
 No se registraron la clave ni el texto generado.
+
+## Contrato de la fuente de evidencias (30/11/2026)
+
+Un recorrido GraphQL real con Gemini en el entorno integral mostró que el modelo podía usar el
+nombre de la herramienta (`get_case`) como `source`, valor que el BFF rechaza. `source` quedó
+limitado a `analysis` o `reports` en el modelo y en el esquema de `submit_report`; un valor
+distinto vuelve al agente como informe rechazado para que lo corrija. Tras el cambio, 137 pruebas
+aprobadas (95,19 %) y el recorrido GraphQL terminó en `COMPLETED` con el informe visible.
